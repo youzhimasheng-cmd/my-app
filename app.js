@@ -21,7 +21,8 @@ const FIELDS = [
 function store(key, val) {
   try {
     if (val === undefined) return localStorage.getItem(key);
-    localStorage.setItem(key, val);
+    if (val === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, val);
   } catch (e) { /* 保存できない環境では何もしない */ }
   return null;
 }
@@ -261,6 +262,12 @@ function openForm({ card, ocr = false }) {
   $('#form-title').textContent = card ? '名刺を編集' : '名刺を登録';
   $('#form-delete').hidden = !card;
   $('#ocr-box').hidden = !ocr;
+  $('#crop-box').hidden = true;
+  $('#card-form').hidden = false;
+  $('#form-save').disabled = false;
+  $('#recrop').hidden = true;
+  crop.src = null;
+  if (ocr) initEngineSelect();
   $('#ocr-raw').textContent = '';
   $('#form-photo').removeAttribute('src');
   const edit = $('#form-photo-edit');
@@ -328,8 +335,8 @@ function loadImage(file) {
   });
 }
 function scaleToCanvas(img, max) {
-  const w = img.naturalWidth;
-  const h = img.naturalHeight;
+  const w = img.naturalWidth || img.width;
+  const h = img.naturalHeight || img.height;
   const r = Math.min(1, max / Math.max(w, h));
   const c = document.createElement('canvas');
   c.width = Math.max(1, Math.round(w * r));
@@ -383,24 +390,502 @@ async function recognize(canvas) {
   }
 }
 
+/* ===================== 名刺の自動検出・切り抜き ===================== */
+const crop = { src: null, quad: null };
+
+// 大津の方法：hist[0..nb-1] を2つに分けるしきい値（この番号以下が「低いほう」）を返す
+function otsuThreshold(hist, nb) {
+  let total = 0;
+  let sum = 0;
+  for (let i = 0; i < nb; i++) { total += hist[i]; sum += i * hist[i]; }
+  let sumB = 0, wB = 0, best = -1, thr = Math.floor(nb / 2);
+  for (let t = 0; t < nb; t++) {
+    wB += hist[t];
+    if (!wB) continue;
+    const wF = total - wB;
+    if (!wF) break;
+    sumB += t * hist[t];
+    const mB = sumB / wB;
+    const mF = (sum - sumB) / wF;
+    const between = wB * wF * (mB - mF) * (mB - mF);
+    if (between > best) { best = between; thr = t; }
+  }
+  return thr;
+}
+
+function polyArea(q) {
+  let a = 0;
+  for (let i = 0; i < 4; i++) {
+    const [x1, y1] = q[i];
+    const [x2, y2] = q[(i + 1) % 4];
+    a += x1 * y2 - x2 * y1;
+  }
+  return Math.abs(a) / 2;
+}
+
+// 4近傍でつながった一番大きなかたまりだけ残す
+function largestComponent(mask, w, h) {
+  const n = w * h;
+  const seen = new Uint8Array(n);
+  const stack = new Int32Array(n);
+  const order = new Int32Array(n);
+  let best = null;
+  for (let s = 0; s < n; s++) {
+    if (!mask[s] || seen[s]) continue;
+    let sp = 0;
+    let cnt = 0;
+    stack[sp++] = s; seen[s] = 1;
+    while (sp) {
+      const p = stack[--sp];
+      order[cnt++] = p;
+      const x = p % w;
+      if (x > 0 && mask[p - 1] && !seen[p - 1]) { seen[p - 1] = 1; stack[sp++] = p - 1; }
+      if (x < w - 1 && mask[p + 1] && !seen[p + 1]) { seen[p + 1] = 1; stack[sp++] = p + 1; }
+      if (p >= w && mask[p - w] && !seen[p - w]) { seen[p - w] = 1; stack[sp++] = p - w; }
+      if (p < n - w && mask[p + w] && !seen[p + w]) { seen[p + w] = 1; stack[sp++] = p + w; }
+    }
+    if (!best || cnt > best.length) best = order.slice(0, cnt);
+  }
+  const out = new Uint8Array(n);
+  if (best) for (let i = 0; i < best.length; i++) out[best[i]] = 1;
+  return { mask: out, area: best ? best.length : 0 };
+}
+
+// 文字やロゴの部分（穴）を埋める
+function fillHoles(mask, w, h) {
+  const n = w * h;
+  const bg = new Uint8Array(n);
+  const stack = new Int32Array(n);
+  let sp = 0;
+  const push = (p) => { if (!mask[p] && !bg[p]) { bg[p] = 1; stack[sp++] = p; } };
+  for (let x = 0; x < w; x++) { push(x); push((h - 1) * w + x); }
+  for (let y = 0; y < h; y++) { push(y * w); push(y * w + w - 1); }
+  while (sp) {
+    const p = stack[--sp];
+    const x = p % w;
+    if (x > 0) push(p - 1);
+    if (x < w - 1) push(p + 1);
+    if (p >= w) push(p - w);
+    if (p < n - w) push(p + w);
+  }
+  const out = new Uint8Array(n);
+  for (let i = 0; i < n; i++) out[i] = mask[i] || !bg[i] ? 1 : 0;
+  return out;
+}
+
+// 縮小(erode)・膨張(dilate)。縮小→膨張で、細いつながりやギザギザを消す
+function morph(mask, w, h, erode) {
+  const out = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const p = y * w + x;
+      const c = mask[p];
+      const l = x > 0 ? mask[p - 1] : 0;
+      const r = x < w - 1 ? mask[p + 1] : 0;
+      const u = y > 0 ? mask[p - w] : 0;
+      const d = y < h - 1 ? mask[p + w] : 0;
+      out[p] = erode ? (c && l && r && u && d ? 1 : 0) : (c || l || r || u || d ? 1 : 0);
+    }
+  }
+  return out;
+}
+
+// 名刺の紙は「色味が少ない（無彩色に近い）」ことを手がかりに、背景（机など）と見分けて
+// 4つの角を返す。順番は 左上, 右上, 右下, 左下（元画像の座標）。
+// 明るさでは見分けない（照明や反射で背景のほうが明るいことがあるため）。
+function detectCard(canvas) {
+  const W = canvas.width;
+  const H = canvas.height;
+  const fallback = () => [[W * 0.04, H * 0.04], [W * 0.96, H * 0.04], [W * 0.96, H * 0.96], [W * 0.04, H * 0.96]];
+  try {
+    const r = Math.min(1, 360 / Math.max(W, H));
+    const w = Math.max(8, Math.round(W * r));
+    const h = Math.max(8, Math.round(H * r));
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(canvas, 0, 0, w, h);
+    const px = ctx.getImageData(0, 0, w, h).data;
+    const n = w * h;
+    const NB = 512;
+    const bin = new Int16Array(n).fill(-1); // 色味の段階（暗すぎる画素は -1）
+    const hist = new Uint32Array(NB);
+    for (let i = 0; i < n; i++) {
+      const mx = Math.max(px[i * 4], px[i * 4 + 1], px[i * 4 + 2]);
+      if (mx < 51) continue; // 暗すぎて色味が当てにならない
+      const mn = Math.min(px[i * 4], px[i * 4 + 1], px[i * 4 + 2]);
+      const s = (mx - mn) / mx;
+      const b = Math.min(NB - 1, Math.floor(s * 2 * (NB - 1))); // 彩度0〜0.5を細かく分ける
+      bin[i] = b;
+      hist[b]++;
+    }
+    // 2段階で絞り込む（無彩色 → さらに無彩色に近いもの）
+    const t1 = otsuThreshold(hist, NB);
+    const hist2 = new Uint32Array(NB);
+    for (let b = 0; b <= t1; b++) hist2[b] = hist[b];
+    const t2 = otsuThreshold(hist2, t1 + 1);
+
+    const mask0 = new Uint8Array(n);
+    for (let i = 0; i < n; i++) mask0[i] = bin[i] >= 0 && bin[i] <= t2 ? 1 : 0;
+    let m = largestComponent(mask0, w, h).mask;
+    m = fillHoles(m, w, h);
+    for (let k = 0; k < 2; k++) m = morph(m, w, h, true);
+    for (let k = 0; k < 2; k++) m = morph(m, w, h, false);
+    const lc = largestComponent(m, w, h);
+    if (!lc.area) return fallback();
+    const frac = lc.area / n;
+    if (frac < 0.06 || frac > 0.92) return fallback();
+
+    let tl = [1e9, 0, 0], br = [-1e9, 0, 0], tr = [-1e9, 0, 0], bl = [1e9, 0, 0];
+    for (let p = 0; p < n; p++) {
+      if (!lc.mask[p]) continue;
+      const x = p % w;
+      const y = (p / w) | 0;
+      const a = x + y;
+      const b = x - y;
+      if (a < tl[0]) tl = [a, x, y];
+      if (a > br[0]) br = [a, x, y];
+      if (b > tr[0]) tr = [b, x, y];
+      if (b < bl[0]) bl = [b, x, y];
+    }
+    // 画素の中心→外周へ半画素ぶん広げて、元の座標に戻す
+    const quad = [
+      [tl[1] - 0.5, tl[2] - 0.5],
+      [tr[1] + 1.5, tr[2] - 0.5],
+      [br[1] + 1.5, br[2] + 1.5],
+      [bl[1] - 0.5, bl[2] + 1.5],
+    ].map(([x, y]) => [Math.max(0, Math.min(W, x / r)), Math.max(0, Math.min(H, y / r))]);
+    if (polyArea(quad) < W * H * 0.05) return fallback();
+    return quad;
+  } catch (e) {
+    return fallback();
+  }
+}
+
+// 出力の長方形(dst) → 元画像の四角形(src) の射影変換（8つの係数）を解く
+function solveHomography(dst, src) {
+  const A = [];
+  const b = [];
+  for (let i = 0; i < 4; i++) {
+    const [u, v] = dst[i];
+    const [x, y] = src[i];
+    A.push([u, v, 1, 0, 0, 0, -u * x, -v * x]); b.push(x);
+    A.push([0, 0, 0, u, v, 1, -u * y, -v * y]); b.push(y);
+  }
+  const n = 8;
+  for (let i = 0; i < n; i++) {
+    let p = i;
+    for (let r = i + 1; r < n; r++) if (Math.abs(A[r][i]) > Math.abs(A[p][i])) p = r;
+    [A[i], A[p]] = [A[p], A[i]];
+    [b[i], b[p]] = [b[p], b[i]];
+    for (let r = i + 1; r < n; r++) {
+      const f = A[r][i] / A[i][i];
+      for (let c = i; c < n; c++) A[r][c] -= f * A[i][c];
+      b[r] -= f * b[i];
+    }
+  }
+  const hh = new Array(n);
+  for (let i = n - 1; i >= 0; i--) {
+    let s = b[i];
+    for (let c = i + 1; c < n; c++) s -= A[i][c] * hh[c];
+    hh[i] = s / A[i][i];
+  }
+  return hh;
+}
+
+function warpCard(srcCanvas, quad, W, H) {
+  const hm = solveHomography([[0, 0], [W, 0], [W, H], [0, H]], quad);
+  const sw = srcCanvas.width;
+  const sh = srcCanvas.height;
+  const sd = srcCanvas.getContext('2d').getImageData(0, 0, sw, sh).data;
+  const out = document.createElement('canvas');
+  out.width = W; out.height = H;
+  const octx = out.getContext('2d');
+  const img = octx.createImageData(W, H);
+  const o = img.data;
+  let k = 0;
+  for (let j = 0; j < H; j++) {
+    for (let i = 0; i < W; i++) {
+      const d = hm[6] * (i + 0.5) + hm[7] * (j + 0.5) + 1;
+      let x = (hm[0] * (i + 0.5) + hm[1] * (j + 0.5) + hm[2]) / d - 0.5;
+      let y = (hm[3] * (i + 0.5) + hm[4] * (j + 0.5) + hm[5]) / d - 0.5;
+      x = Math.max(0, Math.min(sw - 1, x));
+      y = Math.max(0, Math.min(sh - 1, y));
+      const x0 = x | 0;
+      const y0 = y | 0;
+      const x1 = Math.min(sw - 1, x0 + 1);
+      const y1 = Math.min(sh - 1, y0 + 1);
+      const fx = x - x0;
+      const fy = y - y0;
+      const i00 = (y0 * sw + x0) * 4;
+      const i10 = (y0 * sw + x1) * 4;
+      const i01 = (y1 * sw + x0) * 4;
+      const i11 = (y1 * sw + x1) * 4;
+      const w00 = (1 - fx) * (1 - fy);
+      const w10 = fx * (1 - fy);
+      const w01 = (1 - fx) * fy;
+      const w11 = fx * fy;
+      o[k]     = sd[i00] * w00 + sd[i10] * w10 + sd[i01] * w01 + sd[i11] * w11;
+      o[k + 1] = sd[i00 + 1] * w00 + sd[i10 + 1] * w10 + sd[i01 + 1] * w01 + sd[i11 + 1] * w11;
+      o[k + 2] = sd[i00 + 2] * w00 + sd[i10 + 2] * w10 + sd[i01 + 2] * w01 + sd[i11 + 2] * w11;
+      o[k + 3] = 255;
+      k += 4;
+    }
+  }
+  octx.putImageData(img, 0, 0);
+  return out;
+}
+
+// 紙の白を白く、文字を黒くして、スキャンしたような見た目にする
+function enhanceCard(canvas) {
+  const ctx = canvas.getContext('2d');
+  const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const d = img.data;
+  const hist = new Uint32Array(256);
+  const total = d.length / 4;
+  for (let i = 0; i < d.length; i += 4) {
+    hist[Math.round((d[i] * 299 + d[i + 1] * 587 + d[i + 2] * 114) / 1000)]++;
+  }
+  const pct = (p) => {
+    let acc = 0;
+    for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc >= total * p) return v; }
+    return 255;
+  };
+  const lo = Math.min(pct(0.01), 80);
+  const hi = Math.max(pct(0.92), 140);
+  if (hi - lo < 30) return canvas;
+  const scale = 255 / (hi - lo);
+  for (let i = 0; i < d.length; i += 4) {
+    d[i] = (d[i] - lo) * scale;
+    d[i + 1] = (d[i + 1] - lo) * scale;
+    d[i + 2] = (d[i + 2] - lo) * scale;
+  }
+  ctx.putImageData(img, 0, 0);
+  return canvas;
+}
+
+function outSize(q) {
+  const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const w = (dist(q[0], q[1]) + dist(q[3], q[2])) / 2;
+  const h = (dist(q[0], q[3]) + dist(q[1], q[2])) / 2;
+  const long = Math.min(2000, Math.max(1200, Math.round(Math.max(w, h) * 1.5)));
+  const k = long / Math.max(w, h, 1);
+  return [Math.max(16, Math.round(w * k)), Math.max(16, Math.round(h * k))];
+}
+
+/* --- 切り抜き画面 --- */
+function layoutCrop() {
+  const { src, quad } = crop;
+  $('#crop-svg').setAttribute('viewBox', '0 0 ' + src.width + ' ' + src.height);
+  $('#crop-poly').setAttribute('points', quad.map((p) => p[0] + ',' + p[1]).join(' '));
+  $('#crop-stage').querySelectorAll('.handle').forEach((hd, i) => {
+    hd.style.left = (quad[i][0] / src.width * 100) + '%';
+    hd.style.top = (quad[i][1] / src.height * 100) + '%';
+  });
+}
+
+function buildHandles() {
+  const stage = $('#crop-stage');
+  stage.querySelectorAll('.handle').forEach((hd) => hd.remove());
+  for (let i = 0; i < 4; i++) {
+    const hd = el('div', { class: 'handle' });
+    let dragging = false;
+    hd.addEventListener('pointerdown', (e) => { dragging = true; hd.setPointerCapture(e.pointerId); e.preventDefault(); });
+    hd.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      const r = stage.getBoundingClientRect();
+      const x = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+      const y = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
+      crop.quad[i] = [x * crop.src.width, y * crop.src.height];
+      layoutCrop();
+    });
+    const end = () => { dragging = false; };
+    hd.addEventListener('pointerup', end);
+    hd.addEventListener('pointercancel', end);
+    stage.append(hd);
+  }
+}
+
+// 写真を時計回りに90°回転し、4つの角も一緒に動かす
+function rotateCrop() {
+  if (!crop.src) return;
+  const src = crop.src;
+  const H = src.height;
+  const c = document.createElement('canvas');
+  c.width = src.height;
+  c.height = src.width;
+  const ctx = c.getContext('2d');
+  ctx.translate(c.width, 0);
+  ctx.rotate(Math.PI / 2);
+  ctx.drawImage(src, 0, 0);
+  const m = crop.quad.map(([x, y]) => [H - y, x]);
+  crop.quad = [m[3], m[0], m[1], m[2]];
+  crop.src = c;
+  const cv = $('#crop-canvas');
+  cv.width = c.width;
+  cv.height = c.height;
+  cv.getContext('2d').drawImage(c, 0, 0);
+  layoutCrop();
+}
+
+function showCrop(src, keep) {
+  const cv = $('#crop-canvas');
+  if (!keep) {
+    crop.src = src;
+    crop.quad = detectCard(src);
+    cv.width = src.width;
+    cv.height = src.height;
+    cv.getContext('2d').drawImage(src, 0, 0);
+  }
+  buildHandles();
+  layoutCrop();
+  $('#crop-box').hidden = false;
+  $('#ocr-box').hidden = true;
+  $('#card-form').hidden = true;
+  $('#form-save').disabled = true;
+  $('#form-view .scroll').scrollTop = 0;
+}
+
+async function confirmCrop(useFull) {
+  if (!crop.src) return;
+  const token = form.token;
+  const { src } = crop;
+  const quad = useFull
+    ? [[0, 0], [src.width, 0], [src.width, src.height], [0, src.height]]
+    : crop.quad.map((p) => p.slice());
+  $('#crop-box').hidden = true;
+  $('#ocr-box').hidden = false;
+  $('#card-form').hidden = false;
+  $('#form-save').disabled = false;
+  $('#recrop').hidden = false;
+  $('#ocr-retry').disabled = true;
+  setOcr('名刺を切り抜いています…', null);
+  await new Promise((res) => setTimeout(res, 30)); // 表示を先に更新させる
+  try {
+    const [W, H] = outSize(quad);
+    const warped = warpCard(src, quad, W, H);
+    if (!useFull) enhanceCard(warped);
+    if (token !== form.token) return;
+    form.ocrCanvas = warped;
+    form.photo = scaleToCanvas(warped, 1200).toDataURL('image/jpeg', 0.85);
+    form.dirty = true;
+    $('#form-photo').src = form.photo;
+  } catch (e) {
+    setOcr('切り抜きに失敗しました：' + e.message, null, true);
+    $('#ocr-retry').disabled = false;
+    return;
+  }
+  await runOcr();
+}
+
+/* ===================== 読み取り（Claude / 端末内） ===================== */
+const KEY_API = 'meishi.apikey';
+const KEY_MODEL = 'meishi.model';
+const KEY_ENGINE = 'meishi.engine';
+const CLAUDE_PROMPT = [
+  'これは名刺の画像です。書かれている内容を読み取り、次のJSONだけを返してください（説明文やコードブロックは付けない）。',
+  'キー: name(氏名), kana(ふりがな), company(会社名), dept(部署), title(役職), tel(電話), mobile(携帯), email(メール), address(住所), url(Webサイト), memo(その他)',
+  'ルール:',
+  '- 書かれていない項目、読めない項目は空文字にする。推測で補わない。',
+  '- 日本語・ベトナム語・英語は、書かれているとおりに書き写す。翻訳しない。ベトナム語の声調記号も正確に写す。',
+  '- 氏名は姓と名のあいだに空白を入れない（日本語の場合）。資格名（一級建築士など）は氏名や役職に入れず memo に入れる。',
+  '- 事務所や支店が複数ある場合は、最初に書かれている事務所の住所・電話を address / tel に入れ、2か所目以降は memo に「事務所2: 住所 / Tel …」の形で書く。',
+  '- FAX は memo に「FAX: …」と書く。',
+  '- 電話番号は名刺の表記のまま（国番号・括弧・ハイフンもそのまま）。',
+].join('\n');
+
+function initEngineSelect() {
+  const sel = $('#ocr-engine');
+  const hasKey = !!(store(KEY_API) || '').trim();
+  sel.value = hasKey && store(KEY_ENGINE) !== 'tess' ? 'claude' : 'tess';
+  sel.querySelector('option[value=claude]').textContent = hasKey ? '高精度（Claude）' : '高精度（Claude）※設定でAPIキーが必要';
+  $('#ocr-lang-wrap').hidden = sel.value === 'claude';
+}
+
+async function recognizeWithClaude(canvas) {
+  const key = (store(KEY_API) || '').trim();
+  if (!key) throw new Error('設定画面でAPIキーを入力してください。');
+  const b64 = scaleToCanvas(canvas, 1568).toDataURL('image/jpeg', 0.85).split(',')[1];
+  const model = store(KEY_MODEL) || 'claude-haiku-5-5';
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 60000);
+  let res;
+  try {
+    res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      signal: ctl.signal,
+      headers: {
+        'content-type': 'application/json',
+        'x-api-key': key,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true',
+      },
+      body: JSON.stringify({
+        model,
+        max_tokens: 1024,
+        messages: [{
+          role: 'user',
+          content: [
+            { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: b64 } },
+            { type: 'text', text: CLAUDE_PROMPT },
+          ],
+        }],
+      }),
+    });
+  } catch (e) {
+    throw new Error(e.name === 'AbortError' ? '時間切れになりました。' : '通信できませんでした。ネット接続を確認してください。');
+  } finally {
+    clearTimeout(timer);
+  }
+  if (!res.ok) {
+    let detail = '';
+    try { detail = (await res.json()).error.message || ''; } catch (e) { /* 本文なし */ }
+    if (res.status === 401) throw new Error('APIキーが正しくありません。設定画面で確認してください。');
+    if (res.status === 429) throw new Error('利用が集中しています。少し待ってからやり直してください。');
+    throw new Error('APIエラー(' + res.status + ')' + (detail ? '：' + detail : ''));
+  }
+  const j = await res.json();
+  const text = (j.content || []).filter((c) => c.type === 'text').map((c) => c.text).join('');
+  const m = text.match(/\{[\s\S]*\}/);
+  if (!m) throw new Error('読み取り結果を解釈できませんでした。');
+  let obj;
+  try { obj = JSON.parse(m[0]); } catch (e) { throw new Error('読み取り結果を解釈できませんでした。'); }
+  const out = {};
+  FIELDS.forEach((f) => { out[f.k] = obj[f.k] == null ? '' : String(obj[f.k]).trim(); });
+  return out;
+}
+
 async function runOcr() {
   if (!form.ocrCanvas) return;
   const token = ++form.token;
   $('#ocr-retry').disabled = true;
-  setOcr('準備中…', null);
+  const engine = $('#ocr-engine').value;
   try {
-    const text = await recognize(form.ocrCanvas);
-    if (token !== form.token) return;
-    $('#ocr-raw').textContent = text;
-    if (!text.trim()) {
-      setOcr('文字を読み取れませんでした。明るい場所で、名刺全体がまっすぐ写るように撮り直すか、手入力してください。', null, true);
+    let data;
+    if (engine === 'claude') {
+      setOcr('Claudeで読み取り中…（数秒〜十数秒かかります）', null);
+      data = await recognizeWithClaude(form.ocrCanvas);
+      if (token !== form.token) return;
+      $('#ocr-raw').textContent = JSON.stringify(data, null, 2);
     } else {
-      fillForm(parseCard(text), { overwrite: true });
-      form.dirty = true;
-      setOcr('読み取り完了。内容を確認して、間違いを直してから保存してください。', null);
+      const text = await recognize(form.ocrCanvas);
+      if (token !== form.token) return;
+      $('#ocr-raw').textContent = text;
+      if (!text.trim()) {
+        setOcr('文字を読み取れませんでした。明るい場所で、名刺全体がまっすぐ写るように撮り直すか、手入力してください。', null, true);
+        return;
+      }
+      data = parseCard(text);
     }
+    fillForm(data, { overwrite: true });
+    form.dirty = true;
+    setOcr('読み取り完了。内容を確認して、間違いを直してから保存してください。', null);
   } catch (e) {
-    if (token === form.token) setOcr('読み取りに失敗しました：' + e.message + ' 手入力で登録できます。', null, true);
+    if (token === form.token) {
+      setOcr('読み取りに失敗しました：' + e.message + (engine === 'claude'
+        ? ' 「無料（この端末内）」に切り替えて、再読み取りもできます。'
+        : ' 手入力でも登録できます。'), null, true);
+    }
   } finally {
     if (token === form.token) $('#ocr-retry').disabled = false;
   }
@@ -409,16 +894,14 @@ async function runOcr() {
 async function handlePhoto(file) {
   if (!file) return;
   openForm({ card: null, ocr: true });
+  const token = form.token;
   setOcr('画像を読み込み中…', null);
   try {
     const img = await loadImage(file);
-    const ocrCanvas = scaleToCanvas(img, 1800);
-    const saveCanvas = scaleToCanvas(img, 1000);
+    const src = scaleToCanvas(img, 2400);
     URL.revokeObjectURL(img.src);
-    form.ocrCanvas = ocrCanvas;
-    form.photo = saveCanvas.toDataURL('image/jpeg', 0.8);
-    $('#form-photo').src = form.photo;
-    await runOcr();
+    if (token !== form.token) return;
+    showCrop(src, false);
   } catch (e) {
     setOcr('画像を処理できませんでした：' + e.message, null, true);
   }
@@ -515,6 +998,35 @@ function init() {
   $('#form-save').addEventListener('click', saveForm);
   $('#form-delete').addEventListener('click', () => form.base && removeCard(form.base.id));
   $('#ocr-retry').addEventListener('click', runOcr);
+  $('#crop-ok').addEventListener('click', () => confirmCrop(false));
+  $('#crop-full').addEventListener('click', () => confirmCrop(true));
+  $('#crop-rotate').addEventListener('click', rotateCrop);
+  $('#recrop').addEventListener('click', () => { if (crop.src) showCrop(crop.src, true); });
+  $('#ocr-engine').addEventListener('change', (e) => {
+    if (e.target.value === 'claude' && !(store(KEY_API) || '').trim()) {
+      toast('先に設定画面でAPIキーを入力してください');
+      e.target.value = 'tess';
+    }
+    store(KEY_ENGINE, e.target.value);
+    $('#ocr-lang-wrap').hidden = e.target.value === 'claude';
+  });
+  $('#api-key').value = store(KEY_API) || '';
+  $('#api-model').value = store(KEY_MODEL) || 'claude-haiku-5-5';
+  $('#api-save').addEventListener('click', () => {
+    const k = $('#api-key').value.trim();
+    if (!k) { toast('APIキーを入力してください'); return; }
+    if (!/^sk-ant-/.test(k) && !confirm('APIキーは通常「sk-ant-」で始まります。このまま保存しますか？')) return;
+    store(KEY_API, k);
+    store(KEY_MODEL, $('#api-model').value);
+    store(KEY_ENGINE, 'claude');
+    toast('保存しました。次の撮影から高精度で読み取ります');
+  });
+  $('#api-clear').addEventListener('click', () => {
+    store(KEY_API, null);
+    $('#api-key').value = '';
+    toast('APIキーを削除しました');
+  });
+  $('#api-model').addEventListener('change', (e) => store(KEY_MODEL, e.target.value));
   $('#ocr-lang').addEventListener('change', (e) => { store('meishi.lang', e.target.value); $('#default-lang').value = e.target.value; });
 
   $('#detail-back').addEventListener('click', closeOv);
@@ -544,7 +1056,11 @@ function init() {
 
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    const hadController = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.register('sw.js').catch(() => {});
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (hadController && !window.__reloaded) { window.__reloaded = true; location.reload(); }
+    });
   }
 }
 

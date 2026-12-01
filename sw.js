@@ -1,6 +1,6 @@
 // アプリ本体をキャッシュして、オフラインでも画面が開けるようにする。
 // 文字認識ライブラリ(CDN)は対象外（ブラウザ標準のキャッシュに任せる）。
-const CACHE = 'meishi-v3';
+const CACHE = 'meishi-v4';
 const ASSETS = [
   './', './index.html', './style.css', './parse.js', './app.js',
   './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png',

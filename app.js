@@ -582,7 +582,11 @@ function morph(mask, w, h, erode) {
 function detectCard(canvas) {
   const W = canvas.width;
   const H = canvas.height;
-  const fallback = () => [[W * 0.04, H * 0.04], [W * 0.96, H * 0.04], [W * 0.96, H * 0.96], [W * 0.04, H * 0.96]];
+  const fallback = () => {
+    const q = [[W * 0.04, H * 0.04], [W * 0.96, H * 0.04], [W * 0.96, H * 0.96], [W * 0.04, H * 0.96]];
+    q.auto = false; // 自動で見つけられなかった
+    return q;
+  };
   try {
     const r = Math.min(1, 360 / Math.max(W, H));
     const w = Math.max(8, Math.round(W * r));
@@ -642,6 +646,7 @@ function detectCard(canvas) {
       [bl[1] - 0.5, bl[2] + 1.5],
     ].map(([x, y]) => [Math.max(0, Math.min(W, x / r)), Math.max(0, Math.min(H, y / r))]);
     if (polyArea(quad) < W * H * 0.05) return fallback();
+    quad.auto = true;
     return quad;
   } catch (e) {
     return fallback();
@@ -720,6 +725,82 @@ function warpCard(srcCanvas, quad, W, H) {
   }
   octx.putImageData(img, 0, 0);
   return out;
+}
+
+// 照明のムラや影をならす（紙の明るさの分布を推定して、全体を同じ明るさの白にそろえる）。
+// 紙が明るい色の名刺にだけ使う（暗い色の名刺では逆効果なため）。
+function flattenLight(canvas) {
+  const W = canvas.width;
+  const H = canvas.height;
+  const ctx = canvas.getContext('2d');
+  const sw = Math.max(16, Math.round(W / 10));
+  const sh = Math.max(16, Math.round(H / 10));
+  const small = document.createElement('canvas');
+  small.width = sw; small.height = sh;
+  const sctx = small.getContext('2d', { willReadFrequently: true });
+  sctx.drawImage(canvas, 0, 0, sw, sh);
+  const sd = sctx.getImageData(0, 0, sw, sh).data;
+  let lum = new Float32Array(sw * sh);
+  for (let i = 0; i < lum.length; i++) lum[i] = (sd[i * 4] * 299 + sd[i * 4 + 1] * 587 + sd[i * 4 + 2] * 114) / 1000;
+
+  // 紙の明るさの中央値が低い（暗い色の名刺）ときは何もしない
+  const sorted = Float32Array.from(lum).sort();
+  if (sorted[Math.floor(sorted.length * 0.5)] < 120) return canvas;
+
+  // 文字やロゴを消すために最大値フィルタ → なめらかにするために平均フィルタ（どちらも縦横に分けて計算）
+  const filt = (src, r, useMax) => {
+    const tmp = new Float32Array(sw * sh);
+    const out = new Float32Array(sw * sh);
+    for (let y = 0; y < sh; y++) {
+      for (let x = 0; x < sw; x++) {
+        let acc = useMax ? 0 : 0, cnt = 0;
+        for (let k = -r; k <= r; k++) {
+          const xx = Math.min(sw - 1, Math.max(0, x + k));
+          const v = src[y * sw + xx];
+          if (useMax) acc = Math.max(acc, v); else { acc += v; cnt++; }
+        }
+        tmp[y * sw + x] = useMax ? acc : acc / cnt;
+      }
+    }
+    for (let y = 0; y < sh; y++) {
+      for (let x = 0; x < sw; x++) {
+        let acc = 0, cnt = 0;
+        for (let k = -r; k <= r; k++) {
+          const yy = Math.min(sh - 1, Math.max(0, y + k));
+          const v = tmp[yy * sw + x];
+          if (useMax) acc = Math.max(acc, v); else { acc += v; cnt++; }
+        }
+        out[y * sw + x] = useMax ? acc : acc / cnt;
+      }
+    }
+    return out;
+  };
+  const r1 = Math.max(3, Math.round(Math.min(sw, sh) / 8));
+  let bg = filt(lum, r1, true);
+  bg = filt(bg, Math.max(2, Math.round(r1 * 0.7)), false);
+  bg = filt(bg, Math.max(2, Math.round(r1 * 0.7)), false);
+
+  const img = ctx.getImageData(0, 0, W, H);
+  const d = img.data;
+  const TARGET = 238;
+  let k = 0;
+  for (let y = 0; y < H; y++) {
+    const gy = Math.min(sh - 1.001, Math.max(0, (y + 0.5) / H * sh - 0.5));
+    const y0 = gy | 0;
+    const fy = gy - y0;
+    for (let x = 0; x < W; x++) {
+      const gx = Math.min(sw - 1.001, Math.max(0, (x + 0.5) / W * sw - 0.5));
+      const x0 = gx | 0;
+      const fx = gx - x0;
+      const b = bg[y0 * sw + x0] * (1 - fx) * (1 - fy) + bg[y0 * sw + x0 + 1] * fx * (1 - fy) +
+        bg[(y0 + 1) * sw + x0] * (1 - fx) * fy + bg[(y0 + 1) * sw + x0 + 1] * fx * fy;
+      const g = Math.min(2.2, Math.max(0.9, TARGET / Math.max(b, 1)));
+      d[k] *= g; d[k + 1] *= g; d[k + 2] *= g;
+      k += 4;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  return canvas;
 }
 
 // 紙の白を白く、文字を黒くして、スキャンしたような見た目にする
@@ -814,15 +895,17 @@ function rotateCrop() {
   layoutCrop();
 }
 
-function showCrop(src, keep) {
+function setCropSource(src) {
+  crop.src = src;
+  crop.quad = detectCard(src);
   const cv = $('#crop-canvas');
-  if (!keep) {
-    crop.src = src;
-    crop.quad = detectCard(src);
-    cv.width = src.width;
-    cv.height = src.height;
-    cv.getContext('2d').drawImage(src, 0, 0);
-  }
+  cv.width = src.width;
+  cv.height = src.height;
+  cv.getContext('2d').drawImage(src, 0, 0);
+}
+
+function showCrop(src, keep) {
+  if (!keep) setCropSource(src);
   buildHandles();
   layoutCrop();
   $('#crop-box').hidden = false;
@@ -850,7 +933,7 @@ async function confirmCrop(useFull) {
   try {
     const [W, H] = outSize(quad);
     const warped = warpCard(src, quad, W, H);
-    if (!useFull) enhanceCard(warped);
+    if (!useFull) { flattenLight(warped); enhanceCard(warped); }
     if (token !== form.token) return;
     form.ocrCanvas = warped;
     form.photo = scaleToCanvas(warped, 1200).toDataURL('image/jpeg', 0.85);
@@ -987,7 +1070,10 @@ async function handlePhoto(file) {
     const src = scaleToCanvas(img, 2400);
     URL.revokeObjectURL(img.src);
     if (token !== form.token) return;
-    showCrop(src, false);
+    setCropSource(src);
+    // 名刺が自動で見つかったら、確認画面を飛ばして切り抜き・補正・読み取りまで進める
+    if (crop.quad.auto && store('meishi.autocrop') !== '0') await confirmCrop(false);
+    else showCrop(null, true);
   } catch (e) {
     setOcr('画像を処理できませんでした：' + e.message, null, true);
   }
@@ -1098,6 +1184,8 @@ function init() {
     store(KEY_ENGINE, e.target.value);
     $('#ocr-lang-wrap').hidden = e.target.value === 'claude';
   });
+  $('#auto-crop').checked = store('meishi.autocrop') !== '0';
+  $('#auto-crop').addEventListener('change', (e) => store('meishi.autocrop', e.target.checked ? '1' : '0'));
   $('#api-key').value = store(KEY_API) || '';
   $('#api-model').value = store(KEY_MODEL) || 'claude-haiku-5-5';
   $('#api-save').addEventListener('click', () => {

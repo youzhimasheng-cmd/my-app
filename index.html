@@ -84,7 +84,7 @@
             <option value="claude">高精度（Claude）</option>
             <option value="tess">無料（この端末内）</option>
           </select>
-          <button id="recrop" type="button">切り抜きをやり直す</button>
+          <button id="recrop" type="button">切り抜きを調整する</button>
         </div>
         <div id="ocr-lang-wrap" class="ocr-lang">
           <label for="ocr-lang">名刺の言語</label>
@@ -132,6 +132,9 @@
       <button id="import-json">バックアップを読み込む</button>
       <h3>Excel などで使う</h3>
       <button id="export-csv">CSVで書き出す（写真なし）</button>
+      <h3>撮影</h3>
+      <label class="check"><input id="auto-crop" type="checkbox"> 撮影後、名刺の範囲を自動で決めて切り抜く（確認画面を飛ばす）</label>
+      <p class="hint">名刺が自動で見つかったときだけ飛ばします。ずれていたら、登録画面の「切り抜きを調整する」で直せます。見つからなかったときは調整画面が開きます。</p>
       <h3>高精度の読み取り（Claude API）</h3>
       <p class="hint">APIキーを登録すると、名刺の画像をClaudeに読み取らせて、無料版より正確に入力できます。複数の事務所がある名刺や、ベトナム語・日本語が混ざった名刺にも強くなります。</p>
       <input id="api-key" type="password" placeholder="APIキー（sk-ant-…）" autocomplete="off" autocapitalize="off" spellcheck="false">

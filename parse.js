@@ -184,5 +184,6 @@
 
   root.parseCard = parseCard;
   root.INDUSTRIES = INDUSTRIES;
+  root.guessIndustry = guessIndustry;
   if (typeof module !== 'undefined' && module.exports) module.exports = { parseCard, guessIndustry, INDUSTRIES };
 })(typeof window !== 'undefined' ? window : globalThis);

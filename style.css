@@ -198,3 +198,14 @@ pre { white-space: pre-wrap; word-break: break-word; font-size: 13px; background
 .actions button { padding: 0 6px; white-space: nowrap; font-size: 15px; }
 .check { display: flex; gap: 10px; align-items: flex-start; }
 .check input { width: 22px; min-height: 22px; margin-top: 2px; flex: none; }
+
+/* フォルダ */
+.list .folder-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.list .folder-actions button { font-size: 14px; padding: 0 8px; }
+.folder { display: flex; gap: 12px; align-items: center; width: 100%; text-align: left; padding: 10px 12px; min-height: 64px; }
+.ficon { flex: none; width: 48px; text-align: center; font-size: 30px; line-height: 1; }
+.list .folder-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.list .folder-bar strong { flex: 1; min-width: 0; font-size: 18px; }
+.list .folder-bar button { min-height: 40px; font-size: 14px; }
+.list .folder-empty { color: var(--sub); font-size: 14px; padding: 12px 4px; }
+.row dd select { min-height: 40px; }

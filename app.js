@@ -85,10 +85,10 @@ const dbClear = () => tx('readwrite', (s) => s.clear());
 
 /* ===================== 一覧 ===================== */
 let cards = [];
-const state = { q: '', sort: store('meishi.sort') || 'new', group: store('meishi.group') || 'none', industry: '' };
+const state = { q: '', sort: store('meishi.sort') || 'new', group: store('meishi.group') || 'folder', industry: '', folder: null };
 const NO_INDUSTRY = '__none';
 if (!['new', 'name'].includes(state.sort)) state.sort = 'new';
-if (!['none', 'company', 'industry'].includes(state.group)) state.group = 'none';
+if (!['folder', 'none', 'company', 'industry'].includes(state.group)) state.group = 'folder';
 
 const norm = (s) => String(s || '').normalize('NFKC').toLowerCase();
 const searchText = (c) => norm(FIELDS.map((f) => c[f.k]).join(' '));
@@ -116,6 +116,7 @@ function sortCards(rows) {
 
 function renderChips() {
   const box = $('#chips');
+  if (state.group === 'folder') { box.hidden = true; state.industry = ''; return; }
   const counts = new Map();
   let none = 0;
   cards.forEach((c) => {
@@ -150,9 +151,33 @@ function groupHead(label, n) {
   return el('li', { class: 'group-head' }, el('span', { text: label }), el('small', { text: n + '件' }));
 }
 
+// 行をグループ（会社ごと／業種ごと）に分けて、見出しつきの並びを返す
+function groupNodes(rows, mode) {
+  const byCompany = mode === 'company';
+  const groups = new Map();
+  rows.forEach((c) => {
+    const raw = byCompany ? (c.company || '').trim() : (c.industry || '').trim();
+    const key = byCompany ? companyKey(raw) : raw;
+    if (!groups.has(key)) groups.set(key, { label: raw || (byCompany ? '（会社名なし）' : '（未分類）'), items: [] });
+    groups.get(key).items.push(c);
+  });
+  const list = [...groups.entries()].sort((a, b) => {
+    if (!a[0] !== !b[0]) return a[0] ? -1 : 1; // 空のグループは最後
+    return byText(a[1].label, b[1].label);
+  });
+  const nodes = [];
+  list.forEach(([, g]) => {
+    nodes.push(groupHead(g.label, g.items.length));
+    g.items.forEach((c) => nodes.push(itemNode(c)));
+  });
+  return nodes;
+}
+
 function renderList() {
   renderChips();
   const q = norm(state.q).trim();
+  if (state.group === 'folder' && !q) { renderFolders(); updateIndustryList(); return; }
+  const mode = state.group === 'folder' ? 'company' : state.group; // フォルダ表示中の検索は、会社ごとの検索結果にする
   const rows = cards.filter((c) => {
     if (q && !searchText(c).includes(q)) return false;
     if (state.industry === NO_INDUSTRY) return !(c.industry || '').trim();
@@ -161,33 +186,199 @@ function renderList() {
   });
   sortCards(rows);
 
-  const nodes = [];
-  if (state.group === 'none') {
-    rows.forEach((c) => nodes.push(itemNode(c)));
-  } else {
-    const groups = new Map();
-    rows.forEach((c) => {
-      const byCompany = state.group === 'company';
-      const raw = byCompany ? (c.company || '').trim() : (c.industry || '').trim();
-      const key = byCompany ? companyKey(raw) : raw;
-      if (!groups.has(key)) groups.set(key, { label: raw || (byCompany ? '（会社名なし）' : '（未分類）'), items: [] });
-      groups.get(key).items.push(c);
-    });
-    const list = [...groups.entries()].sort((a, b) => {
-      if (!a[0] !== !b[0]) return a[0] ? -1 : 1; // 空のグループは最後
-      return byText(a[1].label, b[1].label);
-    });
-    list.forEach(([, g]) => {
-      nodes.push(groupHead(g.label, g.items.length));
-      g.items.forEach((c) => nodes.push(itemNode(c)));
-    });
-  }
+  const nodes = mode === 'none' ? rows.map(itemNode) : groupNodes(rows, mode);
   $('#list').replaceChildren(...nodes);
   const filtered = q || state.industry;
   $('#count').textContent = filtered ? `${rows.length}件 / 全${cards.length}件` : `全${cards.length}件`;
   $('#empty').hidden = cards.length > 0;
   $('#count').hidden = cards.length === 0;
   updateIndustryList();
+}
+
+/* ===================== フォルダ（業種 → 会社 → 名刺） ===================== */
+const FOLDERS_KEY = 'meishi.folders';
+function extraFolders() {
+  try {
+    const a = JSON.parse(store(FOLDERS_KEY) || '[]');
+    return Array.isArray(a) ? a.filter((x) => typeof x === 'string' && x.trim()) : [];
+  } catch (e) { return []; }
+}
+function saveExtraFolders(list) { store(FOLDERS_KEY, JSON.stringify([...new Set(list.map((x) => x.trim()).filter(Boolean))])); }
+function allFolderNames() {
+  const set = new Set(extraFolders());
+  cards.forEach((c) => { const k = (c.industry || '').trim(); if (k) set.add(k); });
+  return set;
+}
+function folderOptions() { return [...new Set([...(window.INDUSTRIES || []), ...allFolderNames()])]; }
+
+function folderStats() {
+  const map = new Map();
+  allFolderNames().forEach((n) => map.set(n, { items: [], companies: new Set() }));
+  const none = { items: [], companies: new Set() };
+  cards.forEach((c) => {
+    const k = (c.industry || '').trim();
+    const t = k ? map.get(k) : none;
+    t.items.push(c);
+    const ck = companyKey(c.company);
+    if (ck) t.companies.add(ck);
+  });
+  return { map, none };
+}
+
+function folderTile(name, t, value) {
+  return el('li', null,
+    el('button', { class: 'folder', type: 'button', onclick: () => openFolder(value === undefined ? name : value) },
+      el('span', { class: 'ficon', text: '📁' }),
+      el('div', { class: 'meta' },
+        el('strong', { text: name }),
+        el('span', { text: !t.items.length ? '（空のフォルダ）' : t.companies.size ? `${t.companies.size}社・${t.items.length}件` : `${t.items.length}件` }))));
+}
+
+function renderFolders() {
+  const { map, none } = folderStats();
+  const nodes = [];
+  if (state.folder !== null && state.folder !== NO_INDUSTRY && !map.has(state.folder)) state.folder = null;
+  let count;
+  if (state.folder === null) {
+    nodes.push(el('li', { class: 'folder-actions' },
+      el('button', { type: 'button', onclick: createFolder, text: '＋ フォルダを作る' }),
+      el('button', { type: 'button', onclick: autoSort, text: '🤖 自動で振り分け' })));
+    const entries = [...map.entries()].sort((a, b) => b[1].items.length - a[1].items.length || byText(a[0], b[0]));
+    entries.forEach(([name, t]) => nodes.push(folderTile(name, t)));
+    if (none.items.length) nodes.push(folderTile('未分類', none, NO_INDUSTRY));
+    count = `${entries.length + (none.items.length ? 1 : 0)}フォルダ / 全${cards.length}件`;
+  } else {
+    const isNone = state.folder === NO_INDUSTRY;
+    const t = isNone ? none : map.get(state.folder);
+    nodes.push(el('li', { class: 'folder-bar' },
+      el('button', { type: 'button', onclick: closeFolder, text: '‹ フォルダ' }),
+      el('strong', { text: '📁 ' + (isNone ? '未分類' : state.folder) }),
+      isNone ? null : el('button', { type: 'button', onclick: renameFolder, text: '名前を変更' }),
+      isNone ? null : el('button', { type: 'button', class: 'danger', onclick: deleteFolder, text: '削除' })));
+    const rows = sortCards(t.items.slice());
+    if (!rows.length) nodes.push(el('li', { class: 'folder-empty', text: 'このフォルダは空です。名刺の詳細画面の「フォルダ」から、ここに移せます。' }));
+    nodes.push(...groupNodes(rows, 'company'));
+    count = `${t.companies.size}社 / ${rows.length}件`;
+  }
+  $('#list').replaceChildren(...nodes);
+  $('#count').textContent = count;
+  $('#count').hidden = false;
+  $('#empty').hidden = cards.length > 0 || extraFolders().length > 0;
+  if (!$('#empty').hidden) $('#count').hidden = true;
+}
+
+function openFolder(value) {
+  state.folder = value;
+  history.pushState({ folder: 1 }, '');
+  renderList();
+  window.scrollTo(0, 0);
+}
+function closeFolder() {
+  if (history.state && history.state.folder) history.back();
+  else { state.folder = null; renderList(); }
+}
+
+function validFolderName(name) {
+  if (!name) return false;
+  if (name === '未分類' || name === NO_INDUSTRY) { toast('その名前は使えません'); return false; }
+  if (name.length > 30) { toast('名前は30文字までです'); return false; }
+  return true;
+}
+
+function createFolder() {
+  const name = (prompt('新しいフォルダ（業種）の名前') || '').trim();
+  if (!name) return;
+  if (!validFolderName(name)) return;
+  if (allFolderNames().has(name)) { toast('同じ名前のフォルダがあります'); return; }
+  saveExtraFolders([...extraFolders(), name]);
+  renderList();
+  toast('「' + name + '」を作りました');
+}
+
+async function renameFolder() {
+  const old = state.folder;
+  if (old === null || old === NO_INDUSTRY) return;
+  const nv = (prompt('フォルダの新しい名前', old) || '').trim();
+  if (!nv || nv === old || !validFolderName(nv)) return;
+  if (allFolderNames().has(nv) && !confirm('「' + nv + '」は既にあります。2つのフォルダを1つにまとめますか？')) return;
+  const now = new Date().toISOString();
+  for (const c of cards.filter((x) => (x.industry || '').trim() === old)) {
+    c.industry = nv; c.updated = now;
+    await dbPut(c);
+  }
+  saveExtraFolders(extraFolders().filter((x) => x !== old).concat(nv));
+  state.folder = nv;
+  await reload();
+  toast('名前を変更しました');
+}
+
+async function deleteFolder() {
+  const name = state.folder;
+  if (name === null || name === NO_INDUSTRY) return;
+  const inside = cards.filter((x) => (x.industry || '').trim() === name);
+  const msg = inside.length
+    ? '「' + name + '」を削除します。中の名刺' + inside.length + '件は削除されず、「未分類」に移ります。よろしいですか？'
+    : '空のフォルダ「' + name + '」を削除しますか？';
+  if (!confirm(msg)) return;
+  const now = new Date().toISOString();
+  for (const c of inside) { c.industry = ''; c.updated = now; await dbPut(c); }
+  saveExtraFolders(extraFolders().filter((x) => x !== name));
+  await reload();
+  closeFolder();
+  toast('フォルダを削除しました');
+}
+
+// 未分類の名刺を、会社名から自動でフォルダ（業種）に振り分ける
+async function autoSort() {
+  const targets = cards.filter((c) => !(c.industry || '').trim() && (c.company || '').trim());
+  if (!targets.length) { toast('振り分けできる未分類の名刺はありません'); return; }
+  const hasKey = !!(store(KEY_API) || '').trim();
+  let msg = '未分類の' + targets.length + '件を、会社名から自動で振り分けます。\nまず会社名のキーワードで判定します（外れることもあります）。';
+  if (hasKey) msg += '\nわからなかったものは Claude で判定します。会社名・部署・肩書・メモ・Webサイトの文字だけを Anthropic に送ります（画像は送りません）。';
+  if (!confirm(msg)) return;
+  const now = new Date().toISOString();
+  let byKeyword = 0;
+  let byClaude = 0;
+  const rest = [];
+  for (const c of targets) {
+    const g = window.guessIndustry(c.company);
+    if (g) { c.industry = g; c.updated = now; await dbPut(c); byKeyword++; } else rest.push(c);
+  }
+  let failed = '';
+  if (hasKey && rest.length) {
+    toast('Claudeで判定中…');
+    try { byClaude = await classifyWithClaude(rest); } catch (e) { failed = e.message; }
+  }
+  await reload();
+  const total = byKeyword + byClaude;
+  const left = targets.length - total;
+  toast(total + '件を振り分けました' + (left ? '（' + left + '件は判定できませんでした）' : '') + (failed ? '／Claude：' + failed : ''));
+}
+
+// 詳細画面のフォルダ移動
+function folderSelect(c) {
+  const cur = (c.industry || '').trim();
+  const names = folderOptions();
+  if (cur && !names.includes(cur)) names.push(cur);
+  const sel = el('select', { 'aria-label': 'フォルダ' },
+    el('option', { value: '', text: '未分類' }),
+    ...names.map((n) => el('option', { value: n, text: n })),
+    el('option', { value: '__new', text: '＋ 新しいフォルダ…' }));
+  sel.value = cur;
+  sel.addEventListener('change', async () => {
+    let v = sel.value;
+    if (v === '__new') {
+      v = (prompt('新しいフォルダ（業種）の名前') || '').trim();
+      if (!v || !validFolderName(v)) { sel.value = cur; return; }
+    }
+    c.industry = v;
+    c.updated = new Date().toISOString();
+    await dbPut(c);
+    await reload();
+    renderDetail();
+    toast(v ? '「' + v + '」に移しました' : '未分類に戻しました');
+  });
+  return sel;
 }
 
 function itemNode(c) {
@@ -205,7 +396,7 @@ function itemNode(c) {
       el('div', { class: 'meta' },
         el('strong', { text: c.name || c.company || '(名称なし)' }),
         sub ? el('span', { text: sub }) : null,
-        tag && state.group !== 'industry' ? el('span', null, el('i', { class: 'tag', text: tag })) : null,
+        tag && (state.group === 'none' || state.group === 'company') ? el('span', null, el('i', { class: 'tag', text: tag })) : null,
         contact ? el('span', { text: contact }) : null)));
 }
 
@@ -222,7 +413,10 @@ function openOv(id) {
 function closeOv() { if (stack.length) history.back(); }
 window.addEventListener('popstate', () => {
   const id = stack.pop();
-  if (!id) return;
+  if (!id) {
+    if (state.folder !== null) { state.folder = null; renderList(); } // フォルダを開いているときの「戻る」
+    return;
+  }
   $(id).hidden = true;
   if (!stack.length) document.body.classList.remove('noscroll');
   if (id === '#form-view') onFormClosed();
@@ -250,7 +444,6 @@ function renderDetail() {
       el('dd', null, href ? el('a', { href, target: href.startsWith('http') ? '_blank' : null, rel: 'noopener' }, value) : value)));
   };
   add('会社名', c.company);
-  add('業種', c.industry);
   add('部署', c.dept);
   add('役職', c.title);
   add('電話', c.tel, c.tel && 'tel:' + c.tel.replace(/[^\d+]/g, ''));
@@ -262,6 +455,7 @@ function renderDetail() {
   add('登録日', c.created ? new Date(c.created).toLocaleDateString('ja-JP') : '');
 
   const phone = c.mobile || c.tel;
+  rows.splice(Math.min(1, rows.length), 0, el('div', { class: 'row' }, el('dt', { text: 'フォルダ' }), el('dd', null, folderSelect(c))));
   const quick = el('div', { class: 'quick' },
     phone ? el('a', { href: 'tel:' + phone.replace(/[^\d+]/g, ''), text: '📞 電話' }) : null,
     c.email ? el('a', { href: 'mailto:' + c.email, text: '✉️ メール' }) : null,
@@ -971,10 +1165,9 @@ function initEngineSelect() {
   $('#ocr-lang-wrap').hidden = sel.value === 'claude';
 }
 
-async function recognizeWithClaude(canvas) {
+async function claudeRequest(content, maxTokens) {
   const key = (store(KEY_API) || '').trim();
   if (!key) throw new Error('設定画面でAPIキーを入力してください。');
-  const b64 = scaleToCanvas(canvas, 1568).toDataURL('image/jpeg', 0.85).split(',')[1];
   const model = store(KEY_MODEL) || 'claude-haiku-5-5';
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 60000);
@@ -989,17 +1182,7 @@ async function recognizeWithClaude(canvas) {
         'anthropic-version': '2023-06-01',
         'anthropic-dangerous-direct-browser-access': 'true',
       },
-      body: JSON.stringify({
-        model,
-        max_tokens: 1024,
-        messages: [{
-          role: 'user',
-          content: [
-            { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: b64 } },
-            { type: 'text', text: CLAUDE_PROMPT },
-          ],
-        }],
-      }),
+      body: JSON.stringify({ model, max_tokens: maxTokens, messages: [{ role: 'user', content }] }),
     });
   } catch (e) {
     throw new Error(e.name === 'AbortError' ? '時間切れになりました。' : '通信できませんでした。ネット接続を確認してください。');
@@ -1014,7 +1197,15 @@ async function recognizeWithClaude(canvas) {
     throw new Error('APIエラー(' + res.status + ')' + (detail ? '：' + detail : ''));
   }
   const j = await res.json();
-  const text = (j.content || []).filter((c) => c.type === 'text').map((c) => c.text).join('');
+  return (j.content || []).filter((c) => c.type === 'text').map((c) => c.text).join('');
+}
+
+async function recognizeWithClaude(canvas) {
+  const b64 = scaleToCanvas(canvas, 1568).toDataURL('image/jpeg', 0.85).split(',')[1];
+  const text = await claudeRequest([
+    { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: b64 } },
+    { type: 'text', text: CLAUDE_PROMPT },
+  ], 1024);
   const m = text.match(/\{[\s\S]*\}/);
   if (!m) throw new Error('読み取り結果を解釈できませんでした。');
   let obj;
@@ -1022,6 +1213,47 @@ async function recognizeWithClaude(canvas) {
   const out = {};
   FIELDS.forEach((f) => { out[f.k] = obj[f.k] == null ? '' : String(obj[f.k]).trim(); });
   return out;
+}
+
+// 会社の情報（文字だけ）から業種を判定して保存する。判定できた件数を返す
+async function classifyWithClaude(list) {
+  const cats = folderOptions();
+  let done = 0;
+  for (let i = 0; i < list.length; i += 40) {
+    const chunk = list.slice(i, i + 40);
+    const items = chunk.map((c, n) => ({
+      n,
+      company: c.company || '',
+      dept: c.dept || '',
+      title: c.title || '',
+      memo: (c.memo || '').slice(0, 120),
+      url: c.url || '',
+      emailDomain: (c.email || '').split('@')[1] || '',
+    }));
+    const prompt = [
+      '次の会社それぞれについて、業種を下の候補から1つ選んでください。',
+      '会社名・部署・肩書・メモ・Webサイトなどから明らかな場合だけ選び、わからない場合は空文字にしてください（推測しない）。',
+      '候補: ' + cats.join('、'),
+      'JSONの配列だけを返してください（説明やコードブロックは不要）。形式: [{"n":番号,"industry":"候補のどれか、または空文字"}]',
+      JSON.stringify(items),
+    ].join('\n');
+    const text = await claudeRequest([{ type: 'text', text: prompt }], 2048);
+    const m = text.match(/\[[\s\S]*\]/);
+    if (!m) throw new Error('結果を解釈できませんでした。');
+    let arr;
+    try { arr = JSON.parse(m[0]); } catch (e) { throw new Error('結果を解釈できませんでした。'); }
+    const now = new Date().toISOString();
+    for (const r of arr) {
+      const c = r && chunk[r.n];
+      const v = r && typeof r.industry === 'string' ? r.industry.trim() : '';
+      if (!c || !v || !cats.includes(v)) continue; // 候補にないものは採用しない
+      c.industry = v;
+      c.updated = now;
+      await dbPut(c);
+      done++;
+    }
+  }
+  return done;
 }
 
 async function runOcr() {
@@ -1092,7 +1324,7 @@ function download(name, blob) {
 const stamp = () => new Date().toISOString().slice(0, 10);
 
 function exportJson() {
-  const payload = { app: 'meishi', version: 1, exported: new Date().toISOString(), cards };
+  const payload = { app: 'meishi', version: 1, exported: new Date().toISOString(), cards, folders: extraFolders() };
   download('meishi-backup-' + stamp() + '.json', new Blob([JSON.stringify(payload)], { type: 'application/json' }));
   toast('バックアップを書き出しました');
 }
@@ -1121,6 +1353,7 @@ async function importJson(file) {
       await dbPut(c);
       n++;
     }
+    if (!Array.isArray(data) && Array.isArray(data.folders)) saveExtraFolders([...extraFolders(), ...data.folders.filter((x) => typeof x === 'string')]);
     await reload();
     toast(n + '件を読み込みました');
   } catch (e) {
@@ -1154,7 +1387,7 @@ function init() {
   $('#group').value = state.group;
 
   $('#q').addEventListener('input', (e) => { state.q = e.target.value; renderList(); });
-  $('#group').addEventListener('change', (e) => { state.group = e.target.value; store('meishi.group', state.group); renderList(); });
+  $('#group').addEventListener('change', (e) => { state.group = e.target.value; state.folder = null; store('meishi.group', state.group); renderList(); });
   $('#sort').addEventListener('change', (e) => { state.sort = e.target.value; store('meishi.sort', state.sort); renderList(); });
 
   $('#btn-cam').addEventListener('click', () => $('#file-cam').click());

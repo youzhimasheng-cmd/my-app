@@ -21,13 +21,20 @@
 
   <main>
     <div class="search">
-      <input id="q" type="search" placeholder="名前・会社などで検索" autocomplete="off">
+      <input id="q" type="search" placeholder="名前・会社・業種などで検索" autocomplete="off">
+    </div>
+    <div class="filters">
+      <select id="group" aria-label="まとめ方">
+        <option value="none">まとめない</option>
+        <option value="company">会社ごと</option>
+        <option value="industry">業種ごと</option>
+      </select>
       <select id="sort" aria-label="並び順">
         <option value="new">新しい順</option>
         <option value="name">名前順</option>
-        <option value="company">会社順</option>
       </select>
     </div>
+    <div id="chips" class="chips" hidden></div>
     <p id="count" class="count"></p>
     <ul id="list" class="list"></ul>
     <div id="empty" class="empty" hidden>
@@ -148,6 +155,8 @@
       <button id="delete-all" class="danger">すべての名刺を削除</button>
     </div>
   </section>
+
+  <datalist id="industry-list"></datalist>
 
   <div id="toast" class="toast" role="status" hidden></div>
 

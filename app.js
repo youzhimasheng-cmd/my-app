@@ -8,6 +8,7 @@ const FIELDS = [
   { k: 'name', label: '氏名', type: 'text' },
   { k: 'kana', label: 'ふりがな', type: 'text' },
   { k: 'company', label: '会社名', type: 'text' },
+  { k: 'industry', label: '業種', type: 'text', list: 'industry-list' },
   { k: 'dept', label: '部署', type: 'text' },
   { k: 'title', label: '役職', type: 'text' },
   { k: 'tel', label: '電話', type: 'tel', mode: 'tel' },
@@ -84,7 +85,10 @@ const dbClear = () => tx('readwrite', (s) => s.clear());
 
 /* ===================== 一覧 ===================== */
 let cards = [];
-const state = { q: '', sort: store('meishi.sort') || 'new' };
+const state = { q: '', sort: store('meishi.sort') || 'new', group: store('meishi.group') || 'none', industry: '' };
+const NO_INDUSTRY = '__none';
+if (!['new', 'name'].includes(state.sort)) state.sort = 'new';
+if (!['none', 'company', 'industry'].includes(state.group)) state.group = 'none';
 
 const norm = (s) => String(s || '').normalize('NFKC').toLowerCase();
 const searchText = (c) => norm(FIELDS.map((f) => c[f.k]).join(' '));
@@ -94,18 +98,96 @@ async function reload() {
   renderList();
 }
 
-function renderList() {
-  const q = norm(state.q).trim();
-  let rows = cards.filter((c) => !q || searchText(c).includes(q));
-  const byText = (a, b) => String(a).localeCompare(String(b), 'ja');
-  if (state.sort === 'name') rows.sort((a, b) => byText(a.kana || a.name || '\uffff', b.kana || b.name || '\uffff'));
-  else if (state.sort === 'company') rows.sort((a, b) => byText(a.company || '\uffff', b.company || '\uffff'));
-  else rows.sort((a, b) => (b.created || '').localeCompare(a.created || ''));
+// 会社名の表記ゆれ（株式会社の有無・全角半角・大文字小文字・Co., Ltd など）をそろえて、同じ会社をまとめる
+function companyKey(name) {
+  return norm(name)
+    .replace(/株式会社|有限会社|合同会社|\(株\)|\(有\)/g, '')
+    .replace(/công ty( tnhh| cổ phần)?|cty|tnhh|co\.?,?\s*ltd\.?|ltd\.?|inc\.?|corp(oration)?\.?|jsc|llc|company|limited/g, '')
+    .replace(/[\s.,()・'’"\-_]/g, '');
+}
 
-  $('#list').replaceChildren(...rows.map(itemNode));
-  $('#count').textContent = q ? `${rows.length}件 / 全${cards.length}件` : `全${cards.length}件`;
+const byText = (a, b) => String(a).localeCompare(String(b), 'ja');
+const nameKey = (c) => c.kana || c.name || '￿';
+function sortCards(rows) {
+  if (state.sort === 'name') rows.sort((a, b) => byText(nameKey(a), nameKey(b)));
+  else rows.sort((a, b) => (b.created || '').localeCompare(a.created || ''));
+  return rows;
+}
+
+function renderChips() {
+  const box = $('#chips');
+  const counts = new Map();
+  let none = 0;
+  cards.forEach((c) => {
+    const k = (c.industry || '').trim();
+    if (k) counts.set(k, (counts.get(k) || 0) + 1); else none++;
+  });
+  if (!counts.size) { // 業種がまだ1件もない間は出さない
+    box.hidden = true;
+    state.industry = '';
+    return;
+  }
+  const order = [...counts.entries()].sort((a, b) => b[1] - a[1] || byText(a[0], b[0]));
+  const chip = (value, label, n) => el('button', {
+    class: 'chip' + (state.industry === value ? ' active' : ''),
+    type: 'button',
+    onclick: () => { state.industry = value; renderList(); },
+  }, label, el('small', { text: String(n) }));
+  const nodes = [chip('', 'すべて', cards.length), ...order.map(([k, n]) => chip(k, k, n))];
+  if (none) nodes.push(chip(NO_INDUSTRY, '未分類', none));
+  if (state.industry && state.industry !== NO_INDUSTRY && !counts.has(state.industry)) state.industry = '';
+  box.replaceChildren(...nodes);
+  box.hidden = false;
+}
+
+function updateIndustryList() {
+  const set = new Set(window.INDUSTRIES || []);
+  cards.forEach((c) => { if (c.industry) set.add(c.industry.trim()); });
+  $('#industry-list').replaceChildren(...[...set].map((v) => el('option', { value: v })));
+}
+
+function groupHead(label, n) {
+  return el('li', { class: 'group-head' }, el('span', { text: label }), el('small', { text: n + '件' }));
+}
+
+function renderList() {
+  renderChips();
+  const q = norm(state.q).trim();
+  const rows = cards.filter((c) => {
+    if (q && !searchText(c).includes(q)) return false;
+    if (state.industry === NO_INDUSTRY) return !(c.industry || '').trim();
+    if (state.industry) return (c.industry || '').trim() === state.industry;
+    return true;
+  });
+  sortCards(rows);
+
+  const nodes = [];
+  if (state.group === 'none') {
+    rows.forEach((c) => nodes.push(itemNode(c)));
+  } else {
+    const groups = new Map();
+    rows.forEach((c) => {
+      const byCompany = state.group === 'company';
+      const raw = byCompany ? (c.company || '').trim() : (c.industry || '').trim();
+      const key = byCompany ? companyKey(raw) : raw;
+      if (!groups.has(key)) groups.set(key, { label: raw || (byCompany ? '（会社名なし）' : '（未分類）'), items: [] });
+      groups.get(key).items.push(c);
+    });
+    const list = [...groups.entries()].sort((a, b) => {
+      if (!a[0] !== !b[0]) return a[0] ? -1 : 1; // 空のグループは最後
+      return byText(a[1].label, b[1].label);
+    });
+    list.forEach(([, g]) => {
+      nodes.push(groupHead(g.label, g.items.length));
+      g.items.forEach((c) => nodes.push(itemNode(c)));
+    });
+  }
+  $('#list').replaceChildren(...nodes);
+  const filtered = q || state.industry;
+  $('#count').textContent = filtered ? `${rows.length}件 / 全${cards.length}件` : `全${cards.length}件`;
   $('#empty').hidden = cards.length > 0;
   $('#count').hidden = cards.length === 0;
+  updateIndustryList();
 }
 
 function itemNode(c) {
@@ -115,6 +197,7 @@ function itemNode(c) {
     ? el('img', { class: 'avatar', src: thumb, alt: '', loading: 'lazy', decoding: 'async' })
     : el('div', { class: 'avatar', text: label });
   const sub = [c.company, c.title].filter(Boolean).join(' / ');
+  const tag = (c.industry || '').trim();
   const contact = c.mobile || c.tel || c.email || '';
   return el('li', null,
     el('button', { class: 'item', onclick: () => openDetail(c.id) },
@@ -122,6 +205,7 @@ function itemNode(c) {
       el('div', { class: 'meta' },
         el('strong', { text: c.name || c.company || '(名称なし)' }),
         sub ? el('span', { text: sub }) : null,
+        tag && state.group !== 'industry' ? el('span', null, el('i', { class: 'tag', text: tag })) : null,
         contact ? el('span', { text: contact }) : null)));
 }
 
@@ -166,6 +250,7 @@ function renderDetail() {
       el('dd', null, href ? el('a', { href, target: href.startsWith('http') ? '_blank' : null, rel: 'noopener' }, value) : value)));
   };
   add('会社名', c.company);
+  add('業種', c.industry);
   add('部署', c.dept);
   add('役職', c.title);
   add('電話', c.tel, c.tel && 'tel:' + c.tel.replace(/[^\d+]/g, ''));
@@ -208,6 +293,7 @@ function toVCard(c) {
     'N:' + esc(c.name) + ';;;;'];
   if (c.company || c.dept) L.push('ORG:' + esc(c.company) + (c.dept ? ';' + esc(c.dept) : ''));
   if (c.title) L.push('TITLE:' + esc(c.title));
+  if (c.industry) L.push('CATEGORIES:' + esc(c.industry));
   if (c.tel) L.push('TEL;TYPE=WORK,VOICE:' + esc(c.tel));
   if (c.mobile) L.push('TEL;TYPE=CELL:' + esc(c.mobile));
   if (c.email) L.push('EMAIL;TYPE=INTERNET:' + esc(c.email));
@@ -230,7 +316,7 @@ function buildForm() {
   f.replaceChildren(...FIELDS.map((fd) => {
     const input = fd.type === 'textarea'
       ? el('textarea', { name: fd.k, rows: 3 })
-      : el('input', { name: fd.k, type: fd.type, inputmode: fd.mode || null, autocapitalize: 'off' });
+      : el('input', { name: fd.k, type: fd.type, inputmode: fd.mode || null, list: fd.list || null, autocapitalize: 'off' });
     input.addEventListener('input', () => { form.dirty = true; });
     return el('label', null, fd.label, input);
   }));
@@ -784,9 +870,9 @@ const KEY_MODEL = 'meishi.model';
 const KEY_ENGINE = 'meishi.engine';
 const CLAUDE_PROMPT = [
   'これは名刺の画像です。書かれている内容を読み取り、次のJSONだけを返してください（説明文やコードブロックは付けない）。',
-  'キー: name(氏名), kana(ふりがな), company(会社名), dept(部署), title(役職), tel(電話), mobile(携帯), email(メール), address(住所), url(Webサイト), memo(その他)',
+  'キー: name(氏名), kana(ふりがな), company(会社名), industry(業種), dept(部署), title(役職), tel(電話), mobile(携帯), email(メール), address(住所), url(Webサイト), memo(その他)',
   'ルール:',
-  '- 書かれていない項目、読めない項目は空文字にする。推測で補わない。',
+  '- 書かれていない項目、読めない項目は空文字にする。推測で補わない。ただし industry だけは、会社名や事業内容から明らかな場合に限り、次の候補から最も近いものを1つ選ぶ（不明なら空文字）: ' + (window.INDUSTRIES || []).join('、') + '。',
   '- 日本語・ベトナム語・英語は、書かれているとおりに書き写す。翻訳しない。ベトナム語の声調記号も正確に写す。',
   '- 氏名は姓と名のあいだに空白を入れない（日本語の場合）。資格名（一級建築士など）は氏名や役職に入れず memo に入れる。',
   '- 事務所や支店が複数ある場合は、最初に書かれている事務所の住所・電話を address / tel に入れ、2か所目以降は memo に「事務所2: 住所 / Tel …」の形で書く。',
@@ -979,8 +1065,10 @@ function init() {
   $('#ocr-lang').value = lang;
   $('#default-lang').value = lang;
   $('#sort').value = state.sort;
+  $('#group').value = state.group;
 
   $('#q').addEventListener('input', (e) => { state.q = e.target.value; renderList(); });
+  $('#group').addEventListener('change', (e) => { state.group = e.target.value; store('meishi.group', state.group); renderList(); });
   $('#sort').addEventListener('change', (e) => { state.sort = e.target.value; store('meishi.sort', state.sort); renderList(); });
 
   $('#btn-cam').addEventListener('click', () => $('#file-cam').click());

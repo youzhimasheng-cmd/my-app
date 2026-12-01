@@ -16,6 +16,32 @@
   const RE_CJK = /[\u3040-\u30ff\u3400-\u9fff]/;
   const RE_KANA_ONLY = /^[\u3040-\u309f\u30a0-\u30ff\u30fc\s・]+$/;
 
+  // 業種の候補（アプリの入力候補・絞り込みにも使う）
+  const INDUSTRIES = ['建設', '不動産', '製造', '商社・卸売', '小売・飲食', 'IT・通信', '金融・保険', '運輸・物流', '医療・福祉', '教育・研究', '官公庁・団体', 'サービス', 'その他'];
+  // 会社名から業種を推定する（わかる場合だけ。外れることもあるので、保存前に直せる）
+  const INDUSTRY_RULES = [
+    ['建設', /建設|建築|工務店|土木|施工|ゼネコン|設計事務所|xây dựng|construction|engineering/i],
+    ['不動産', /不動産|地所|ハウジング|real estate|bất động sản|property/i],
+    ['金融・保険', /銀行|証券|保険|信用金庫|リース|ファイナンス|ngân hàng|bảo hiểm|bank|insurance|finance|securities/i],
+    ['IT・通信', /ソフト|システム|ネットワーク|通信|テレコム|情報|テクノロジー|デジタル|software|technology|tech\b|digital|telecom|viễn thông|công nghệ|\bit\b/i],
+    ['運輸・物流', /運輸|物流|海運|運送|通運|倉庫|ロジスティクス|logistics|shipping|vận tải|vận chuyển|forwarding/i],
+    ['医療・福祉', /病院|クリニック|医療|薬品|製薬|介護|福祉|hospital|clinic|pharma|y tế|bệnh viện/i],
+    ['教育・研究', /大学|学校|学園|教育|研究所|university|school|education|giáo dục|đại học/i],
+    ['官公庁・団体', /市役所|県庁|省$|庁$|協会|組合|商工会議所|財団|jetro|jica|hiệp hội|bộ\s|sở\s|association|chamber/i],
+    ['商社・卸売', /商事|商会|貿易|商店|物産|trading|thương mại|xuất nhập khẩu|import|export/i],
+    ['製造', /製作所|製造|工業|電機|電子|電気|electronics|electric|化学|精機|機械|金属|鉄鋼|工場|製鋼|manufactur|industr|sản xuất|chế tạo|công nghiệp|mold|precision/i],
+    ['小売・飲食', /スーパー|百貨店|ストア|飲食|レストラン|食品|フーズ|restaurant|retail|foods?\b|nhà hàng|siêu thị/i],
+    ['サービス', /サービス|コンサル|人材|派遣|広告|service|consult|staffing|dịch vụ|tư vấn/i],
+  ];
+  function guessIndustry(company) {
+    const c = String(company || '').normalize('NFKC').trim();
+    if (!c) return '';
+    // 「〜組」で終わる会社名は建設会社が多い（労働組合などは除く）
+    if (/組$/.test(c.replace(/(株式会社|\(株\)|有限会社)/g, '')) && !/組合$/.test(c)) return '建設';
+    for (const [name, re] of INDUSTRY_RULES) if (re.test(c)) return name;
+    return '';
+  }
+
   function cleanLine(s) {
     s = s.replace(/\u3000/g, ' ');
     // 日本語OCRは文字間に空白を入れがちなので詰める
@@ -48,7 +74,7 @@
 
   function parseCard(raw) {
     const o = {
-      name: '', kana: '', company: '', dept: '', title: '',
+      name: '', kana: '', company: '', industry: '', dept: '', title: '',
       tel: '', mobile: '', email: '', address: '', url: '', memo: ''
     };
     const faxes = [];
@@ -148,6 +174,7 @@
     o.name = cjkName || latinName || nonKana[0] || kana[0] || '';
     if (kana.length && kana[0] !== o.name) o.kana = kana[0];
 
+    o.industry = guessIndustry(o.company);
     o.address = addr.join('\n');
     if (faxes.length) o.memo = 'FAX: ' + faxes.join(' / ');
 
@@ -156,5 +183,6 @@
   }
 
   root.parseCard = parseCard;
-  if (typeof module !== 'undefined' && module.exports) module.exports = { parseCard };
+  root.INDUSTRIES = INDUSTRIES;
+  if (typeof module !== 'undefined' && module.exports) module.exports = { parseCard, guessIndustry, INDUSTRIES };
 })(typeof window !== 'undefined' ? window : globalThis);

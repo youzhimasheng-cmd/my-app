@@ -367,7 +367,7 @@ async function translate(text, from, to) {
     try {
       const out = (await engines[name](text, from, to));
       if (out && out.trim()) {
-        const res = { text: out.trim(), engine: name };
+        const res = { text: out.trim().normalize('NFC'), engine: name }; // ベトナム語の結合文字を1文字にそろえる
         txCache.set(key, res); if (txCache.size > 300) txCache.delete(txCache.keys().next().value);
         $('#engineChip').textContent = '翻訳: ' + ENGINE_NAMES[name];
         return res;

@@ -212,6 +212,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
         <p class="note">音声認識はブラウザの機能を使います。Android は Chrome、iPhone は Safari で https のページとして開いてください。</p>
         <button class="act" id="testMic">① マイクだけをテスト</button>
         <button class="act" id="testSr">② 音声認識だけをテスト(8秒間話す)</button>
+        <button class="act" id="testTx">③ 翻訳だけをテスト</button>
         <pre id="diagOut" class="note" style="white-space:pre-wrap;word-break:break-all;margin:0;min-height:3rem"></pre>
       </div>
       <div class="card">
@@ -360,7 +361,7 @@ async function translate(text, from, to) {
   if (!text || from.code === to.code) return { text, engine: '-' };
   const key = from.code + '>' + to.code + '|' + text;
   if (txCache.has(key)) return txCache.get(key);
-  let lastErr;
+  const errs = [];
   for (const name of engineOrder()) {
     if (name === 'gcloud' && !settings.gkey) continue;
     try {
@@ -371,10 +372,10 @@ async function translate(text, from, to) {
         $('#engineChip').textContent = '翻訳: ' + ENGINE_NAMES[name];
         return res;
       }
-    } catch (e) { lastErr = e; }
+    } catch (e) { errs.push(ENGINE_NAMES[name] + ': ' + (e && e.message || e)); }
   }
   $('#engineChip').textContent = '翻訳: 失敗';
-  throw lastErr || new Error('translate failed');
+  throw new Error(errs.join(' / ') || 'translate failed');
 }
 
 /* ========== 読み上げ ========== */
@@ -591,7 +592,7 @@ function initTalk() {
     try {
       const r = await translate(text, from, to); e.tr = r.text;
       if ($('#talkSpeak').checked) speak(r.text, to);
-    } catch (_) { e.tr = '(翻訳できませんでした。通信を確認してください)'; }
+    } catch (err) { e.tr = '(翻訳できませんでした) ' + (err && err.message || ''); }
     el._bt.textContent = e.tr; el._bt.classList.remove('pending'); persist(); log.scrollTop = log.scrollHeight;
   }
   function setUI(side, on) {
@@ -669,7 +670,7 @@ function initLive(id, cfg) {
           try {
             const r = await translate(text, A, B); l.tr = r.text;
             if (cfg.speak && cfg.speak()) speak(r.text, B);
-          } catch (_) { l.tr = '(翻訳できませんでした)'; }
+          } catch (err) { l.tr = '(翻訳できませんでした)'; toast('翻訳エラー: ' + (err && err.message || err), 7000); }
           fillRow(row, l); if (my === tseq) q('T').textContent = l.tr; persist(); log.scrollTop = log.scrollHeight;
         })());
       },
@@ -775,6 +776,16 @@ function initSettings() {
     head(); dlog('マイク: 確認中…');
     try { const st = await navigator.mediaDevices.getUserMedia({ audio: true }); st.getTracks().forEach(t => t.stop()); dlog('マイク: OK(許可されています)'); }
     catch (e) { dlog('マイク: NG [' + (e.name || e) + '] ' + (e.message || '')); }
+  });
+  $('#testTx').addEventListener('click', async () => {
+    head(); dlog('翻訳テスト: 日本語→ベトナム語「こんにちは」');
+    for (const name of ['native', 'gcloud', 'gtx', 'mymemory']) {
+      if (name === 'gcloud' && !settings.gkey) { dlog(ENGINE_NAMES[name] + ': キー未設定(スキップ)'); continue; }
+      const t0 = Date.now();
+      try { const r = await engines[name]('こんにちは', byCode('ja'), byCode('vi')); dlog(ENGINE_NAMES[name] + ': OK ' + r + ' (' + (Date.now() - t0) + 'ms)'); }
+      catch (e) { dlog(ENGINE_NAMES[name] + ': NG ' + (e && e.message || e)); }
+    }
+    dlog('テスト終了');
   });
   $('#testSr').addEventListener('click', () => {
     head(); if (!SRC) return dlog('音声認識: このブラウザは非対応です');

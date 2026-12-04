@@ -1,0 +1,16 @@
+{
+  "name": "ポケット通訳",
+  "short_name": "通訳",
+  "description": "音声翻訳・リアルタイム翻訳・文字起こし・録音",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#eef1f5",
+  "theme_color": "#0b6e5e",
+  "lang": "ja",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b6e5e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>ポケット通訳</title>
+<style>
+/* レイアウト: 上にヘッダーと言語バー、中央に作業面、下に5つのタブ。スマホ縦持ち前提の1画面アプリ */
+:root{
+  --bg:#eef1f5; --surface:#ffffff; --ink:#122033; --muted:#5b6b7e; --line:#d6dce5; --soft:#e4ebf2;
+  --accent:#0b6e5e; --on-accent:#ffffff; --b:#2a4390; --on-b:#ffffff; --rec:#c8302c; --warn:#8a5200;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0c131b; --surface:#151e29; --ink:#e8eef5; --muted:#93a3b5; --line:#263444; --soft:#1d2936;
+    --accent:#3cc2a7; --on-accent:#04201a; --b:#9db3ff; --on-b:#0b1330; --rec:#ff6b64; --warn:#f0b35a;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0c131b; --surface:#151e29; --ink:#e8eef5; --muted:#93a3b5; --line:#263444; --soft:#1d2936;
+  --accent:#3cc2a7; --on-accent:#04201a; --b:#9db3ff; --on-b:#0b1330; --rec:#ff6b64; --warn:#f0b35a;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{font-size:16px;-webkit-text-size-adjust:100%}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:1rem/1.5 "Hiragino Sans","Noto Sans JP","Noto Sans","Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",sans-serif;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+#app{height:100%;max-width:760px;margin:0 auto;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+.top{display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:.6rem 1rem .25rem}
+.top h1{margin:0;font-size:1.125rem;font-weight:700;letter-spacing:.02em}
+.chip{font-size:.75rem;padding:.15rem .6rem;border-radius:99px;background:var(--soft);color:var(--muted);white-space:nowrap}
+.chip.warn{background:transparent;color:var(--warn);border:1px solid var(--warn)}
+
+.langbar{display:grid;grid-template-columns:1fr auto 1fr;gap:.5rem;align-items:end;padding:.25rem 1rem .6rem}
+.langbar label{display:flex;flex-direction:column;gap:.15rem;min-width:0}
+.langbar label span{font-size:.7rem;color:var(--muted)}
+select,input[type=text],input[type=password]{width:100%;min-height:2.75rem;padding:.4rem .6rem;border:1px solid var(--line);border-radius:.6rem;background:var(--surface)}
+#swap{width:2.75rem;height:2.75rem;border-radius:.6rem;border:1px solid var(--line);background:var(--surface);display:grid;place-items:center}
+
+main{flex:1;min-height:0;position:relative}
+.panel{position:absolute;inset:0;display:none;flex-direction:column;gap:.6rem;padding:.25rem 1rem .75rem;overflow:hidden}
+.panel.active{display:flex}
+.panel.scroll{overflow-y:auto;overflow-x:hidden}
+
+nav{display:grid;grid-template-columns:repeat(5,1fr);background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{display:flex;flex-direction:column;align-items:center;gap:.1rem;padding:.45rem 0 .4rem;border:0;background:none;color:var(--muted);font-size:.7rem;min-height:3.25rem}
+nav button[aria-selected=true]{color:var(--accent);font-weight:700}
+svg.i{width:1.5rem;height:1.5rem;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+.log{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:.5rem;padding:.1rem 0}
+.empty{margin:auto;max-width:22rem;text-align:center;color:var(--muted);font-size:.9rem;padding:1rem}
+.live-line{min-height:1.5rem;color:var(--muted);font-size:.95rem}
+
+/* 会話 */
+.bubble{max-width:88%;padding:.6rem .8rem;border-radius:1rem;background:var(--surface);border:1px solid var(--line)}
+.bubble.A{align-self:flex-start;border-left:4px solid var(--accent)}
+.bubble.B{align-self:flex-end;border-right:4px solid var(--b)}
+.bubble .bo{margin:0;font-size:.85rem;color:var(--muted)}
+.bubble .bt{margin:.15rem 0 0;font-size:1.2rem;font-weight:600;line-height:1.45}
+.bubble .bt.pending{color:var(--muted);font-weight:400}
+.bact{display:flex;gap:.4rem;margin-top:.4rem}
+.mini button,.bact button,.rec .mini button{min-height:2.25rem;padding:.2rem .75rem;border:1px solid var(--line);border-radius:99px;background:var(--surface);font-size:.8rem}
+.talk-btns{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
+.talk{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.2rem;min-height:6.5rem;padding:.6rem;border:0;border-radius:1.1rem;font-weight:700;font-size:1.05rem;position:relative}
+.talk small{font-weight:400;font-size:.75rem;opacity:.9}
+.talk svg.i{width:2rem;height:2rem}
+.talk.a{background:var(--accent);color:var(--on-accent)}
+.talk.b{background:var(--b);color:var(--on-b)}
+.talk.listening{animation:pulse 1.3s ease-out infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--rec) 55%,transparent)}100%{box-shadow:0 0 0 .9rem transparent}}
+.talk.listening::after{content:"";position:absolute;top:.55rem;right:.55rem;width:.6rem;height:.6rem;border-radius:50%;background:var(--rec);outline:2px solid #fff}
+.tog{display:flex;align-items:center;gap:.5rem;font-size:.9rem;min-height:2.25rem}
+.tog input{width:1.25rem;height:1.25rem;accent-color:var(--accent)}
+
+/* 字幕・文字起こし */
+.live-head{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
+.hint{font-size:.8rem;color:var(--muted);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mini{display:flex;gap:.35rem;flex-shrink:0}
+.row{display:grid;grid-template-columns:3rem 1fr;gap:.5rem;padding:.5rem .65rem;background:var(--surface);border:1px solid var(--line);border-radius:.7rem}
+.row .ts{font-size:.72rem;color:var(--muted);font-variant-numeric:tabular-nums;padding-top:.25rem}
+.row .o{margin:0}
+.row .t{margin:.15rem 0 0;font-weight:600;color:var(--accent)}
+.row .t.pending{color:var(--muted);font-weight:400}
+.livecard{background:var(--surface);border:1px solid var(--line);border-radius:1rem;padding:.7rem .9rem;min-height:6.5rem;max-height:34%;overflow-y:auto}
+.livecard .o{margin:0;font-size:.9rem;color:var(--muted)}
+.livecard .t{margin:.2rem 0 0;font-size:1.45rem;font-weight:700;line-height:1.4}
+.livecard.done .o,.livecard.done .t{opacity:.65}
+.livecard.plain .o{font-size:1.2rem;color:var(--ink)}
+.meter{height:.4rem;border-radius:99px;background:var(--soft);overflow:hidden;flex-shrink:0}
+.meter i{display:block;height:100%;width:0;background:var(--rec);transition:width .08s linear}
+.big{min-height:3.5rem;border:0;border-radius:1rem;background:var(--accent);color:var(--on-accent);font-weight:700;font-size:1.1rem;display:flex;align-items:center;justify-content:center;gap:.6rem;flex-shrink:0}
+.big.on{background:var(--rec);color:#fff}
+.opts{display:flex;flex-wrap:wrap;gap:.1rem 1.25rem;flex-shrink:0}
+
+/* 録音 */
+.timer{font-size:3rem;font-weight:700;text-align:center;font-variant-numeric:tabular-nums;letter-spacing:.02em;line-height:1.1}
+.timer.on{color:var(--rec)}
+h2{font-size:.95rem;margin:.4rem 0 .1rem}
+.reclist{display:flex;flex-direction:column;gap:.6rem}
+.rec{background:var(--surface);border:1px solid var(--line);border-radius:.9rem;padding:.7rem .8rem;display:flex;flex-direction:column;gap:.5rem}
+.rec-h{display:flex;justify-content:space-between;gap:.5rem;font-size:.85rem}
+.rec-h span{color:var(--muted);font-variant-numeric:tabular-nums}
+.rec audio{width:100%;height:2.5rem}
+.rec details summary{cursor:pointer;font-size:.85rem;color:var(--accent);min-height:2rem;display:flex;align-items:center}
+.rec pre{white-space:pre-wrap;word-break:break-word;font:inherit;font-size:.9rem;margin:.3rem 0 0;max-height:14rem;overflow:auto}
+.rec .mini{flex-wrap:wrap}
+.rec .mini .del{color:var(--rec)}
+
+/* 設定 */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:.9rem;padding:.8rem .9rem;display:flex;flex-direction:column;gap:.55rem}
+.card h2{margin:0}
+.card label.f{display:flex;flex-direction:column;gap:.2rem;font-size:.85rem}
+.card button.act{min-height:2.75rem;border:1px solid var(--line);border-radius:.6rem;background:var(--soft);font-size:.9rem}
+.note{margin:0;font-size:.8rem;color:var(--muted)}
+.card ul{margin:0;padding:0;list-style:none;display:grid;gap:.2rem;font-size:.9rem}
+.card li{display:flex;justify-content:space-between;gap:.5rem}
+.ok{color:var(--accent);font-weight:600}.ng{color:var(--warn);font-weight:600}
+input[type=range]{width:100%;accent-color:var(--accent)}
+
+#toast{position:fixed;left:50%;bottom:calc(4.5rem + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:90%;background:var(--ink);color:var(--bg);padding:.55rem .9rem;border-radius:.7rem;font-size:.85rem;z-index:10;display:none;text-align:center}
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="top">
+    <h1>ポケット通訳</h1>
+    <span id="engineChip" class="chip">翻訳: 未使用</span>
+  </header>
+
+  <div class="langbar">
+    <label><span>自分の言語</span><select id="langA" aria-label="自分の言語"></select></label>
+    <button id="swap" aria-label="言語を入れ替える"><svg class="i" viewBox="0 0 24 24"><path d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg></button>
+    <label><span>相手の言語</span><select id="langB" aria-label="相手の言語"></select></label>
+  </div>
+
+  <main>
+    <section id="p-talk" class="panel active" aria-label="会話">
+      <div class="log" id="talkLog"></div>
+      <div class="live-line" id="talkLive" aria-live="polite"></div>
+      <div class="talk-btns">
+        <button class="talk a" id="talkA"><svg class="i" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg><span id="talkAName"></span><small>タップして話す</small></button>
+        <button class="talk b" id="talkB"><svg class="i" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg><span id="talkBName"></span><small>タップして話す</small></button>
+      </div>
+      <label class="tog"><input type="checkbox" id="talkSpeak" checked> 翻訳を読み上げる</label>
+    </section>
+
+    <section id="p-rt" class="panel" aria-label="リアルタイム翻訳"></section>
+    <section id="p-tx" class="panel" aria-label="文字起こし"></section>
+
+    <section id="p-rec" class="panel scroll" aria-label="録音">
+      <div class="timer" id="recTimer">00:00</div>
+      <div class="meter" id="recMeter"><i></i></div>
+      <button class="big" id="recBtn">録音を開始</button>
+      <label class="tog"><input type="checkbox" id="recTx" checked> 文字起こしも同時に行う(自分の言語)</label>
+      <label class="tog"><input type="checkbox" id="recTr"> 文字起こしを翻訳する</label>
+      <div class="live-line" id="recLive" aria-live="polite"></div>
+      <div class="log" id="recLines" style="flex:none;overflow:visible"></div>
+      <h2>保存した録音</h2>
+      <div class="reclist" id="recList"></div>
+    </section>
+
+    <section id="p-set" class="panel scroll" aria-label="設定">
+      <div class="card">
+        <h2>翻訳エンジン</h2>
+        <select id="setEngine" aria-label="翻訳エンジン">
+          <option value="auto">自動(おすすめ)</option>
+          <option value="native">端末内(Chromeの翻訳機能)</option>
+          <option value="gcloud">Google Cloud(APIキー)</option>
+          <option value="gtx">Google 無料(非公式)</option>
+          <option value="mymemory">MyMemory 無料</option>
+        </select>
+        <p class="note" id="engNote"></p>
+        <label class="f">Google Cloud Translation APIキー(任意)
+          <input id="setKey" type="password" autocomplete="off" placeholder="キーを貼り付け">
+        </label>
+        <button class="act" id="prepNative">端末内翻訳モデルを準備する(Chrome)</button>
+        <p class="note">翻訳する文章は、選んだエンジンの外部サーバーに送信されます。機密性の高い内容は端末内翻訳を使ってください。APIキーはこの端末にだけ保存されます。</p>
+      </div>
+      <div class="card">
+        <h2>表示と動作</h2>
+        <label class="f">文字サイズ <input type="range" id="setFs" min="14" max="24" step="1"></label>
+        <label class="f">読み上げの速さ <input type="range" id="setRate" min="0.6" max="1.4" step="0.1"></label>
+        <label class="tog"><input type="checkbox" id="setWake"> 使用中は画面を消さない</label>
+      </div>
+      <div class="card">
+        <h2>この端末の対応状況</h2>
+        <ul id="diag"></ul>
+        <p class="note">音声認識はブラウザの機能を使います。Android は Chrome、iPhone は Safari で https のページとして開いてください。</p>
+      </div>
+      <div class="card">
+        <h2>データ</h2>
+        <button class="act" id="clearHist">会話と字幕の履歴を消去</button>
+        <p class="note">録音は「録音」タブから1件ずつ削除できます。履歴と録音はこの端末のブラウザ内にだけ保存されます。</p>
+      </div>
+      <div class="card">
+        <h2>ホーム画面に追加</h2>
+        <p class="note">Android Chrome: メニュー →「ホーム画面に追加」。iPhone Safari: 共有ボタン →「ホーム画面に追加」。アプリのように全画面で起動できます。</p>
+      </div>
+    </section>
+  </main>
+
+  <nav role="tablist" aria-label="機能">
+    <button role="tab" data-tab="talk" aria-selected="true"><svg class="i" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>会話</button>
+    <button role="tab" data-tab="rt" aria-selected="false"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 11h4M13 11h4M7 15h10"/></svg>リアルタイム</button>
+    <button role="tab" data-tab="tx" aria-selected="false"><svg class="i" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7"/></svg>文字起こし</button>
+    <button role="tab" data-tab="rec" aria-selected="false"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5" fill="currentColor"/></svg>録音</button>
+    <button role="tab" data-tab="set" aria-selected="false"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>設定</button>
+  </nav>
+</div>
+<div id="toast" role="status"></div>
+
+<script>
+'use strict';
+/* ========== 基本ユーティリティ ========== */
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function h(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  if (attrs) for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') e.className = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (v !== false && v != null) e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of kids.flat()) { if (c == null || c === false) continue; e.append(c.nodeType ? c : document.createTextNode(c)); }
+  return e;
+}
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (_) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} },
+  del(k) { try { localStorage.removeItem(k); } catch (_) {} }
+};
+const pad = n => String(n).padStart(2, '0');
+const fmtTs = ms => { const s = Math.floor(ms / 1000); return pad(Math.floor(s / 60)) + ':' + pad(s % 60); };
+let toastTimer;
+function toast(msg, ms = 3200) {
+  const t = $('#toast'); t.textContent = msg; t.style.display = 'block';
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.style.display = 'none'; }, ms);
+}
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); toast('コピーしました'); return; } catch (_) {}
+  try {
+    const ta = h('textarea', { style: 'position:fixed;opacity:0' }); ta.value = text; document.body.append(ta);
+    ta.select(); document.execCommand('copy'); ta.remove(); toast('コピーしました');
+  } catch (_) { toast('コピーできませんでした'); }
+}
+function downloadBlob(name, blob) {
+  const a = h('a', { href: URL.createObjectURL(blob), download: name });
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+const stamp = d => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`;
+
+/* ========== 言語と設定 ========== */
+// sr: 音声認識/読み上げの言語タグ、tx: 翻訳APIごとの言語コード(違うものだけ指定)
+const LANGS = [
+  { code: 'ja', name: '日本語', sr: 'ja-JP' },
+  { code: 'vi', name: 'Tiếng Việt', sr: 'vi-VN' },
+  { code: 'en', name: 'English', sr: 'en-US' },
+  { code: 'zh', name: '中文(简体)', sr: 'zh-CN', tx: { gtx: 'zh-CN', mymemory: 'zh-CN', gcloud: 'zh-CN' } },
+  { code: 'ko', name: '한국어', sr: 'ko-KR' },
+  { code: 'th', name: 'ไทย', sr: 'th-TH' },
+  { code: 'id', name: 'Bahasa Indonesia', sr: 'id-ID' },
+  { code: 'fr', name: 'Français', sr: 'fr-FR' },
+  { code: 'es', name: 'Español', sr: 'es-ES' },
+  { code: 'de', name: 'Deutsch', sr: 'de-DE' }
+];
+const byCode = c => LANGS.find(l => l.code === c) || LANGS[0];
+const settings = Object.assign({ engine: 'auto', gkey: '', rate: 1, wake: true, fs: 16, langA: 'ja', langB: 'vi' }, store.get('pt.settings', {}));
+const saveSettings = () => store.set('pt.settings', settings);
+const langObj = side => byCode(side === 'A' ? settings.langA : settings.langB);
+
+/* ========== 翻訳 ========== */
+const ENGINE_NAMES = { native: '端末内', gcloud: 'Google Cloud', gtx: 'Google', mymemory: 'MyMemory' };
+const txCache = new Map();
+const nativeCache = {};
+const codeFor = (lang, eng) => (lang.tx && lang.tx[eng]) || lang.code;
+
+async function jfetch(url, opt = {}, ms = 8000) {
+  const c = new AbortController(); const t = setTimeout(() => c.abort(), ms);
+  try {
+    const r = await fetch(url, Object.assign({}, opt, { signal: c.signal }));
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return await r.json();
+  } finally { clearTimeout(t); }
+}
+const decodeEntities = s => new DOMParser().parseFromString(s, 'text/html').documentElement.textContent;
+
+const engines = {
+  async native(text, from, to) {
+    if (!('Translator' in self)) throw new Error('unsupported');
+    const k = from.code + '>' + to.code;
+    if (!nativeCache[k]) {
+      const a = await self.Translator.availability({ sourceLanguage: from.code, targetLanguage: to.code });
+      if (a !== 'available') throw new Error('not ready');
+      nativeCache[k] = await self.Translator.create({ sourceLanguage: from.code, targetLanguage: to.code });
+    }
+    return await nativeCache[k].translate(text);
+  },
+  async gcloud(text, from, to) {
+    if (!settings.gkey) throw new Error('no key');
+    const j = await jfetch('https://translation.googleapis.com/language/translate/v2?key=' + encodeURIComponent(settings.gkey), {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ q: text, source: codeFor(from, 'gcloud'), target: codeFor(to, 'gcloud'), format: 'text' })
+    });
+    return j.data.translations[0].translatedText;
+  },
+  async gtx(text, from, to) {
+    const u = 'https://translate.googleapis.com/translate_a/single?client=gtx&dt=t&sl=' + codeFor(from, 'gtx') + '&tl=' + codeFor(to, 'gtx') + '&q=' + encodeURIComponent(text);
+    const j = await jfetch(u);
+    const out = (j[0] || []).map(s => s[0]).join('');
+    if (!out) throw new Error('empty');
+    return out;
+  },
+  async mymemory(text, from, to) {
+    const sentences = text.match(/[^。.!?！？\n]+[。.!?！？\n]*/g) || [text];
+    const chunks = []; let cur = '';
+    for (const s of sentences) { if ((cur + s).length > 450 && cur) { chunks.push(cur); cur = s; } else cur += s; }
+    if (cur) chunks.push(cur);
+    const outs = [];
+    for (const c of chunks) {
+      const j = await jfetch('https://api.mymemory.translated.net/get?q=' + encodeURIComponent(c) + '&langpair=' + codeFor(from, 'mymemory') + '|' + codeFor(to, 'mymemory'));
+      const t = j && j.responseData && j.responseData.translatedText;
+      if (!t || /MYMEMORY WARNING|INVALID/i.test(t)) throw new Error('quota');
+      outs.push(decodeEntities(t));
+    }
+    return outs.join(' ');
+  }
+};
+function engineOrder() {
+  if (settings.engine !== 'auto') return [settings.engine];
+  return ['native', 'gcloud', 'gtx', 'mymemory'];
+}
+async function translate(text, from, to) {
+  text = (text || '').trim();
+  if (!text || from.code === to.code) return { text, engine: '-' };
+  const key = from.code + '>' + to.code + '|' + text;
+  if (txCache.has(key)) return txCache.get(key);
+  let lastErr;
+  for (const name of engineOrder()) {
+    if (name === 'gcloud' && !settings.gkey) continue;
+    try {
+      const out = (await engines[name](text, from, to));
+      if (out && out.trim()) {
+        const res = { text: out.trim(), engine: name };
+        txCache.set(key, res); if (txCache.size > 300) txCache.delete(txCache.keys().next().value);
+        $('#engineChip').textContent = '翻訳: ' + ENGINE_NAMES[name];
+        return res;
+      }
+    } catch (e) { lastErr = e; }
+  }
+  $('#engineChip').textContent = '翻訳: 失敗';
+  throw lastErr || new Error('translate failed');
+}
+
+/* ========== 読み上げ ========== */
+let voices = [];
+if ('speechSynthesis' in window) {
+  const load = () => { voices = speechSynthesis.getVoices(); };
+  load(); speechSynthesis.addEventListener('voiceschanged', load);
+}
+function unlockTTS() { // iOSは最初の読み上げをタップ操作の中で行う必要がある
+  try { if ('speechSynthesis' in window) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } } catch (_) {}
+}
+function speak(text, lang) {
+  if (!text || !('speechSynthesis' in window)) return;
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = lang.sr; u.rate = Number(settings.rate) || 1;
+    const tag = lang.sr.toLowerCase().replace('_', '-');
+    const v = voices.find(v => v.lang.toLowerCase().replace('_', '-') === tag) || voices.find(v => v.lang.toLowerCase().startsWith(lang.code));
+    if (v) u.voice = v;
+    speechSynthesis.speak(u);
+  } catch (_) {}
+}
+
+/* ========== 音声認識 ========== */
+const SRC = window.SpeechRecognition || window.webkitSpeechRecognition;
+const srErrMsg = e => ({
+  'not-allowed': 'マイクの使用が許可されていません。ブラウザの設定でマイクを許可してください。',
+  'service-not-allowed': '音声認識が許可されていません。ブラウザの設定を確認してください。',
+  'audio-capture': 'マイクが見つかりません。',
+  'network': '音声認識サーバーに接続できません。通信状況を確認してください。',
+  'language-not-supported': 'この言語の音声認識に対応していません。'
+}[e] || ('音声認識エラー: ' + e));
+
+function makeRecognizer(o) {
+  let rec = null, want = false, running = false, done = false, errs = 0, timer = null;
+  const fin = () => { if (!done) { done = true; o.onEnd(); } };
+  const begin = () => {
+    rec = new SRC(); rec.lang = o.lang.sr; rec.continuous = false; rec.interimResults = true; rec.maxAlternatives = 1;
+    rec.onstart = () => { running = true; };
+    rec.onresult = e => {
+      errs = 0; let interim = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const r = e.results[i];
+        if (r.isFinal) { const t = r[0].transcript.trim(); if (t) o.onFinal(t); } else interim += r[0].transcript;
+      }
+      o.onInterim(interim);
+    };
+    rec.onerror = e => {
+      if (e.error === 'no-speech' || e.error === 'aborted') return;
+      errs++; o.onError(e.error);
+      if (['not-allowed', 'service-not-allowed', 'language-not-supported', 'audio-capture'].includes(e.error)) want = false;
+    };
+    rec.onend = () => {
+      running = false; o.onInterim('');
+      if (want && o.auto && errs < 5) {
+        timer = setTimeout(() => { if (!want) return fin(); try { begin(); } catch (_) { want = false; fin(); } }, errs ? 800 : 120);
+      } else { want = false; fin(); }
+    };
+    rec.start();
+  };
+  return {
+    start() { want = true; try { begin(); } catch (e) { want = false; o.onError(String(e)); fin(); } },
+    stop() { want = false; clearTimeout(timer); if (running && rec) { try { rec.stop(); } catch (_) { fin(); } } else fin(); }
+  };
+}
+
+/* ========== 録音(MediaRecorder) ========== */
+const msgOfMediaErr = e => (e && e.name === 'NotAllowedError') ? 'マイクの使用が許可されていません。ブラウザの設定でマイクを許可してください。'
+  : (e && e.name === 'NotFoundError') ? 'マイクが見つかりません。' : ('録音を開始できません: ' + (e && e.message || e));
+function pickMime() {
+  const c = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
+  return c.find(m => window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) || '';
+}
+async function startRecorder(meterEl) {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) throw new Error('このブラウザは録音に対応していません');
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+  const mime = pickMime();
+  const mr = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+  const chunks = []; mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+  const startedAt = Date.now();
+  let raf = 0, ctx = null; const bar = meterEl && meterEl.firstElementChild;
+  try {
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const an = ctx.createAnalyser(); an.fftSize = 512; ctx.createMediaStreamSource(stream).connect(an);
+    const buf = new Uint8Array(an.fftSize);
+    const tick = () => {
+      an.getByteTimeDomainData(buf); let s = 0;
+      for (const v of buf) { const d = (v - 128) / 128; s += d * d; }
+      if (bar) bar.style.width = Math.min(100, Math.round(Math.sqrt(s / buf.length) * 260)) + '%';
+      raf = requestAnimationFrame(tick);
+    };
+    tick();
+  } catch (_) {}
+  mr.start(1000);
+  return {
+    stop() {
+      return new Promise(res => {
+        const finish = () => {
+          cancelAnimationFrame(raf); try { ctx && ctx.close(); } catch (_) {}
+          stream.getTracks().forEach(t => t.stop()); if (bar) bar.style.width = '0';
+          const type = mr.mimeType || mime || 'audio/webm';
+          res({ blob: new Blob(chunks, { type }), duration: (Date.now() - startedAt) / 1000, mime: type });
+        };
+        if (mr.state !== 'inactive') { mr.onstop = finish; try { mr.stop(); } catch (_) { finish(); } } else finish();
+      });
+    }
+  };
+}
+
+/* ========== 録音の保存(IndexedDB) ========== */
+const DB = {
+  open() {
+    return this._p || (this._p = new Promise((res, rej) => {
+      const r = indexedDB.open('pocket-tsuyaku', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('recs', { keyPath: 'id' });
+      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+    }));
+  },
+  async tx(mode, fn) {
+    const db = await this.open();
+    return new Promise((res, rej) => {
+      const t = db.transaction('recs', mode); const out = fn(t.objectStore('recs'));
+      t.oncomplete = () => res(out ? out.result : undefined); t.onerror = t.onabort = () => rej(t.error);
+    });
+  },
+  put(o) { return this.tx('readwrite', s => s.put(o)); },
+  del(id) { return this.tx('readwrite', s => s.delete(id)); },
+  all() { return this.tx('readonly', s => s.getAll()); }
+};
+
+/* ========== セッション(録音・音声認識の共通制御) ========== */
+let current = null; // いま動いているセッション(同時に1つだけ)
+let wakeLock = null;
+async function lockWake() { try { if (settings.wake && 'wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch (_) {} }
+function unlockWake() { try { wakeLock && wakeLock.release(); } catch (_) {} wakeLock = null; }
+async function stopCurrent() {
+  if (!current) return;
+  const c = current; c.stop();
+  await Promise.race([c.done, sleep(2000)]);
+}
+async function startSession(o) {
+  await stopCurrent();
+  const ses = { id: o.id, ended: false, rec: null, recorder: null, timer: null, t0: Date.now() };
+  ses.done = new Promise(r => { ses._res = r; });
+  current = ses;
+  const end = async () => {
+    if (ses.ended) return; ses.ended = true;
+    clearInterval(ses.timer); unlockWake();
+    let rr = null;
+    if (ses.recorder) { try { rr = await ses.recorder.stop(); } catch (_) {} }
+    if (current === ses) current = null;
+    try { await o.onEnd(rr); } finally { ses._res(); }
+  };
+  ses.stop = () => { if (ses.rec) ses.rec.stop(); else end(); };
+  if (o.recognize && !SRC) { toast('このブラウザは音声認識に未対応です。Android は Chrome、iPhone は Safari で開いてください。', 5000); await end(); return null; }
+  if (o.record) {
+    try { ses.recorder = await startRecorder(o.meter); }
+    catch (e) { toast(msgOfMediaErr(e), 5000); if (!o.recognize) { await end(); return null; } }
+    if (ses.ended) { if (ses.recorder) await ses.recorder.stop(); return null; }
+  }
+  ses.t0 = Date.now();
+  if (o.recognize) {
+    ses.rec = makeRecognizer({
+      lang: o.lang, auto: o.auto !== false,
+      onInterim: t => o.onInterim && o.onInterim(t),
+      onFinal: t => o.onFinal && o.onFinal(t, Date.now() - ses.t0),
+      onError: e => toast(srErrMsg(e), 4500),
+      onEnd: end
+    });
+    ses.rec.start();
+  }
+  ses.timer = setInterval(() => o.onTick && o.onTick(Math.floor((Date.now() - ses.t0) / 1000)), 500);
+  lockWake();
+  return ses;
+}
+
+/* ========== 行(字幕・文字起こし)の表示 ========== */
+function mkRow(l) {
+  const t = l.tr === undefined ? null : h('p', { class: 't' + (l.tr ? '' : ' pending') }, l.tr || '翻訳中…');
+  const row = h('div', { class: 'row' }, h('span', { class: 'ts' }, fmtTs(l.ts)), h('div', null, h('p', { class: 'o' }, l.text), t));
+  row._t = t; return row;
+}
+function fillRow(row, l) {
+  if (!row._t) return;
+  row._t.textContent = l.tr || '翻訳中…'; row._t.classList.toggle('pending', !l.tr);
+}
+const bare = l => ({ ts: l.ts, text: l.text, tr: l.tr, from: l.from, to: l.to });
+const linesToText = lines => lines.map(l => `[${fmtTs(l.ts)}] ${l.text}` + (l.tr ? `\n      → ${l.tr}` : '')).join('\n');
+
+/* ========== 会話タブ ========== */
+function initTalk() {
+  let entries = store.get('pt.talk', []).map(e => (e.tr === '' ? Object.assign(e, { tr: '(未翻訳)' }) : e));
+  const log = $('#talkLog');
+  const persist = () => store.set('pt.talk', entries.slice(-60));
+  function bubble(e) {
+    const bt = h('p', { class: 'bt' + (e.tr ? '' : ' pending') }, e.tr || '翻訳中…');
+    const el = h('div', { class: 'bubble ' + e.side },
+      h('p', { class: 'bo' }, e.text), bt,
+      h('div', { class: 'bact' },
+        h('button', { onclick: () => speak(e.tr, byCode(e.to)) }, '読み上げ'),
+        h('button', { onclick: () => copyText(e.tr || '') }, 'コピー')));
+    el._bt = bt; return el;
+  }
+  function renderEmpty() {
+    if (!entries.length && !log.children.length) log.append(h('div', { class: 'empty', id: 'talkEmpty' }, '下のボタンを押して話すと、相手の言語に翻訳して読み上げます。相手が話すときは右のボタンを押します。'));
+  }
+  function renderAll() { log.replaceChildren(...entries.map(bubble)); renderEmpty(); log.scrollTop = log.scrollHeight; }
+  async function addTalk(side, text, from, to) {
+    const e = { side, text, tr: '', from: from.code, to: to.code };
+    entries.push(e); const em = $('#talkEmpty'); if (em) em.remove();
+    const el = bubble(e); log.append(el); log.scrollTop = log.scrollHeight;
+    try {
+      const r = await translate(text, from, to); e.tr = r.text;
+      if ($('#talkSpeak').checked) speak(r.text, to);
+    } catch (_) { e.tr = '(翻訳できませんでした。通信を確認してください)'; }
+    el._bt.textContent = e.tr; el._bt.classList.remove('pending'); persist(); log.scrollTop = log.scrollHeight;
+  }
+  function setUI(side, on) {
+    const b = $('#talk' + side); b.classList.toggle('listening', on);
+    b.querySelector('small').textContent = on ? '聞いています。タップで終了' : 'タップして話す';
+  }
+  ['A', 'B'].forEach(side => {
+    $('#talk' + side).addEventListener('click', () => {
+      if (current && current.id === 'talk' + side) { current.stop(); return; }
+      unlockTTS();
+      const from = langObj(side), to = langObj(side === 'A' ? 'B' : 'A');
+      let got = '';
+      setUI(side, true);
+      startSession({
+        id: 'talk' + side, recognize: true, record: false, lang: from, auto: false,
+        onInterim: t => { $('#talkLive').textContent = t; },
+        onFinal: t => { got += (got ? ' ' : '') + t; },
+        onEnd: () => { setUI(side, false); $('#talkLive').textContent = ''; if (got) addTalk(side, got, from, to); }
+      });
+    });
+  });
+  renderAll();
+  return { clear() { entries = []; persist(); renderAll(); } };
+}
+
+/* ========== リアルタイム翻訳・文字起こしタブ ========== */
+function liveHTML(id, o) {
+  return `
+    <div class="live-head"><span class="hint" id="${id}Hint"></span>
+      <div class="mini"><button id="${id}Copy">コピー</button><button id="${id}Save">保存</button><button id="${id}Clear">消去</button></div></div>
+    <div class="log" id="${id}Log"></div>
+    <div class="livecard ${o.plain ? 'plain' : ''}" id="${id}Card"><p class="o" id="${id}O"></p><p class="t" id="${id}T"></p></div>
+    <div class="meter" id="${id}Meter"><i></i></div>
+    <div class="opts">${o.optsHTML}<label class="tog"><input type="checkbox" id="${id}Rec"> 同時に録音する</label></div>
+    <button class="big" id="${id}Btn">開始</button>`;
+}
+function initLive(id, cfg) {
+  const q = k => $('#' + id + k);
+  let lines = store.get('pt.live.' + id, []).map(l => (l.tr === '' ? Object.assign(l, { tr: '(未翻訳)' }) : l));
+  let rows = [], tseq = 0, dt = 0, pending = [];
+  const persist = () => store.set('pt.live.' + id, lines.slice(-400).map(bare));
+  const log = q('Log');
+  function renderAll() {
+    rows = lines.map(mkRow); log.replaceChildren(...rows);
+    if (!lines.length) log.append(h('div', { class: 'empty', id: id + 'Empty' }, cfg.empty));
+    log.scrollTop = log.scrollHeight;
+  }
+  function idle() {
+    q('O').textContent = ''; q('T').textContent = '';
+    q('O').textContent = cfg.idleText; q('Card').classList.add('done');
+  }
+  function setBtn(on, sec) {
+    const b = q('Btn'); b.classList.toggle('on', on);
+    b.textContent = on ? '停止 ' + fmtTs((sec || 0) * 1000) : '開始';
+  }
+  q('Btn').addEventListener('click', async () => {
+    if (current && current.id === id) { current.stop(); return; }
+    unlockTTS();
+    const A = langObj('A'), B = langObj('B');
+    const sessLines = []; pending = [];
+    const doRec = q('Rec').checked;
+    setBtn(true, 0); q('O').textContent = '話してください…'; q('T').textContent = ''; q('Card').classList.remove('done');
+    const ses = await startSession({
+      id, recognize: true, record: doRec, lang: A, auto: true, meter: q('Meter'),
+      onInterim(text) {
+        q('Card').classList.remove('done');
+        if (text) q('O').textContent = text;
+        if (!cfg.translate()) return;
+        clearTimeout(dt); if (!text) return;
+        const my = ++tseq;
+        dt = setTimeout(async () => {
+          try { const r = await translate(text, A, B); if (my === tseq) q('T').textContent = r.text; } catch (_) {}
+        }, 350);
+      },
+      onFinal(text, ts) {
+        clearTimeout(dt); const my = ++tseq;
+        const l = { ts, text, from: A.code, to: B.code }; const doTr = cfg.translate(); if (doTr) l.tr = '';
+        lines.push(l); sessLines.push(l);
+        const em = $('#' + id + 'Empty'); if (em) em.remove();
+        const row = mkRow(l); rows.push(row); log.append(row); log.scrollTop = log.scrollHeight;
+        q('O').textContent = text; q('Card').classList.add('done');
+        if (!doTr) { q('T').textContent = ''; persist(); return; }
+        q('T').textContent = '';
+        pending.push((async () => {
+          try {
+            const r = await translate(text, A, B); l.tr = r.text;
+            if (cfg.speak && cfg.speak()) speak(r.text, B);
+          } catch (_) { l.tr = '(翻訳できませんでした)'; }
+          fillRow(row, l); if (my === tseq) q('T').textContent = l.tr; persist(); log.scrollTop = log.scrollHeight;
+        })());
+      },
+      onTick: s => setBtn(true, s),
+      async onEnd(rr) {
+        setBtn(false); idle(); persist();
+        await Promise.allSettled(pending);
+        if (rr && rr.blob.size > 0 && rr.duration >= 1) {
+          try { await saveRecording(rr, sessLines.map(bare), A.code, B.code); toast('録音を保存しました(録音タブ)'); renderRecs(); }
+          catch (_) { toast('録音を保存できませんでした'); }
+        }
+      }
+    });
+    if (!ses) { setBtn(false); idle(); }
+  });
+  q('Copy').addEventListener('click', () => copyText(linesToText(lines)));
+  q('Save').addEventListener('click', () => {
+    if (!lines.length) return toast('保存する内容がありません');
+    downloadBlob(`${cfg.fileLabel}-${stamp(new Date())}.txt`, new Blob([linesToText(lines)], { type: 'text/plain;charset=utf-8' }));
+  });
+  q('Clear').addEventListener('click', () => {
+    if (!lines.length) return;
+    if (confirm('この画面の内容を消去しますか?')) { lines = []; persist(); renderAll(); }
+  });
+  renderAll(); idle(); setBtn(false);
+  return { clear() { lines = []; persist(); renderAll(); } };
+}
+
+/* ========== 録音タブ ========== */
+async function saveRecording(rr, lines, from, to) {
+  await DB.put({ id: Date.now(), blob: rr.blob, mime: rr.mime, duration: rr.duration, lines, from, to });
+}
+let recUrls = [];
+async function renderRecs() {
+  const box = $('#recList');
+  recUrls.forEach(u => URL.revokeObjectURL(u)); recUrls = [];
+  let list = [];
+  try { list = (await DB.all()).sort((a, b) => b.id - a.id); }
+  catch (_) { box.replaceChildren(h('p', { class: 'note' }, 'このブラウザでは録音を保存できません(プライベートモードを解除してください)。')); return; }
+  if (!list.length) { box.replaceChildren(h('p', { class: 'note' }, 'まだ録音がありません。')); return; }
+  box.replaceChildren(...list.map(r => {
+    const url = URL.createObjectURL(r.blob); recUrls.push(url);
+    const d = new Date(r.id);
+    const ext = /mp4/.test(r.mime) ? 'm4a' : /ogg/.test(r.mime) ? 'ogg' : 'webm';
+    const text = linesToText(r.lines || []);
+    return h('article', { class: 'rec' },
+      h('div', { class: 'rec-h' }, h('b', null, d.toLocaleString('ja-JP')), h('span', null, `${fmtTs(r.duration * 1000)} · ${(r.blob.size / 1048576).toFixed(1)}MB`)),
+      h('audio', { controls: true, preload: 'metadata', src: url }),
+      (r.lines && r.lines.length) ? h('details', null, h('summary', null, `文字起こし(${r.lines.length}行)`), h('pre', null, text)) : null,
+      h('div', { class: 'mini' },
+        (r.lines && r.lines.length) ? h('button', { onclick: () => copyText(text) }, '文字をコピー') : null,
+        (r.lines && r.lines.length) ? h('button', { onclick: () => downloadBlob(`transcript-${stamp(d)}.txt`, new Blob([text], { type: 'text/plain;charset=utf-8' })) }, '文字を保存') : null,
+        h('button', { onclick: () => downloadBlob(`recording-${stamp(d)}.${ext}`, r.blob) }, '音声を保存'),
+        h('button', { class: 'del', onclick: async () => { if (confirm('この録音を削除しますか?')) { await DB.del(r.id); renderRecs(); } } }, '削除')));
+  }));
+}
+function initRec() {
+  const btn = $('#recBtn');
+  btn.addEventListener('click', async () => {
+    if (current && current.id === 'rec') { current.stop(); return; }
+    const A = langObj('A'), B = langObj('B');
+    const tx = $('#recTx').checked, tr = tx && $('#recTr').checked;
+    const sessLines = []; const pending = []; const box = $('#recLines'); box.replaceChildren();
+    const setUI = on => { btn.classList.toggle('on', on); btn.textContent = on ? '録音を停止' : '録音を開始'; $('#recTimer').classList.toggle('on', on); if (!on) $('#recLive').textContent = ''; };
+    setUI(true); $('#recTimer').textContent = '00:00';
+    const ses = await startSession({
+      id: 'rec', record: true, recognize: tx, lang: A, auto: true, meter: $('#recMeter'),
+      onInterim: t => { $('#recLive').textContent = t; },
+      onFinal(text, ts) {
+        const l = { ts, text, from: A.code, to: B.code }; if (tr) l.tr = '';
+        sessLines.push(l); const row = mkRow(l); box.append(row);
+        if (tr) pending.push((async () => {
+          try { l.tr = (await translate(text, A, B)).text; } catch (_) { l.tr = '(翻訳できませんでした)'; }
+          fillRow(row, l);
+        })());
+      },
+      onTick: s => { $('#recTimer').textContent = fmtTs(s * 1000); },
+      async onEnd(rr) {
+        setUI(false);
+        await Promise.allSettled(pending);
+        if (rr && rr.blob.size > 0) {
+          try { await saveRecording(rr, sessLines.map(bare), A.code, B.code); toast('録音を保存しました'); }
+          catch (_) { toast('録音を保存できませんでした'); }
+          box.replaceChildren(); renderRecs();
+        }
+      }
+    });
+    if (!ses) setUI(false);
+  });
+  renderRecs();
+}
+
+/* ========== 設定タブ ========== */
+function initSettings() {
+  const note = {
+    auto: '端末内 → Google Cloud(キー設定時) → Google無料 → MyMemory の順に、使えるものを自動で選びます。',
+    native: '通信せずに端末内で翻訳します。対応するChromeで、先に下のボタンでモデルを準備してください。',
+    gcloud: 'Google Cloud Translation の公式APIです。下にAPIキーを入れてください。精度と安定性は最も高めです。',
+    gtx: '無料で使えるGoogleの非公式経路です。仕様変更や回数制限で止まることがあります。',
+    mymemory: '無料で使えますが、1日の上限があり、精度は控えめです。'
+  };
+  const eng = $('#setEngine'); eng.value = settings.engine;
+  const upd = () => { $('#engNote').textContent = note[eng.value]; };
+  eng.addEventListener('change', () => { settings.engine = eng.value; saveSettings(); upd(); }); upd();
+  const key = $('#setKey'); key.value = settings.gkey;
+  key.addEventListener('change', () => { settings.gkey = key.value.trim(); saveSettings(); toast('APIキーを保存しました'); });
+  const fs = $('#setFs'); fs.value = settings.fs;
+  const applyFs = () => { document.documentElement.style.fontSize = settings.fs + 'px'; };
+  fs.addEventListener('input', () => { settings.fs = Number(fs.value); applyFs(); saveSettings(); }); applyFs();
+  const rate = $('#setRate'); rate.value = settings.rate;
+  rate.addEventListener('input', () => { settings.rate = Number(rate.value); saveSettings(); });
+  const wake = $('#setWake'); wake.checked = !!settings.wake;
+  wake.addEventListener('change', () => { settings.wake = wake.checked; saveSettings(); });
+  $('#prepNative').addEventListener('click', async () => {
+    if (!('Translator' in self)) return toast('このブラウザは端末内翻訳に対応していません(Chromeの新しい版が必要です)', 5000);
+    const A = langObj('A'), B = langObj('B'); const btn = $('#prepNative');
+    try {
+      for (const [s, t] of [[A, B], [B, A]]) {
+        const a = await self.Translator.availability({ sourceLanguage: s.code, targetLanguage: t.code });
+        if (a === 'unavailable') { toast(`${s.name} → ${t.name} は端末内翻訳に対応していません`, 5000); continue; }
+        btn.textContent = `${s.name} → ${t.name} を準備中…`;
+        nativeCache[s.code + '>' + t.code] = await self.Translator.create({
+          sourceLanguage: s.code, targetLanguage: t.code,
+          monitor(m) { m.addEventListener('downloadprogress', e => { btn.textContent = `${s.name} → ${t.name} をダウンロード中 ${Math.round(e.loaded * 100)}%`; }); }
+        });
+      }
+      toast('端末内翻訳の準備ができました');
+    } catch (e) { toast('準備できませんでした: ' + (e.message || e), 5000); }
+    btn.textContent = '端末内翻訳モデルを準備する(Chrome)';
+  });
+  const diag = [
+    ['音声認識', !!SRC], ['音声の読み上げ', 'speechSynthesis' in window], ['録音', !!(navigator.mediaDevices && window.MediaRecorder)],
+    ['端末内翻訳(Chrome)', 'Translator' in self], ['安全な接続(https)', window.isSecureContext]
+  ];
+  $('#diag').replaceChildren(...diag.map(([n, ok]) => h('li', null, h('span', null, n), h('span', { class: ok ? 'ok' : 'ng' }, ok ? '対応' : '非対応'))));
+}
+
+/* ========== 起動 ========== */
+let talk, rt, tx;
+function refreshLangUI() {
+  const A = langObj('A'), B = langObj('B');
+  $('#talkAName').textContent = A.name; $('#talkBName').textContent = B.name;
+  $('#rtHint').textContent = `${A.name} → ${B.name}`;
+  $('#txHint').textContent = `${A.name}の文字起こし`;
+}
+function init() {
+  const opts = LANGS.map(l => h('option', { value: l.code }, l.name));
+  $('#langA').replaceChildren(...opts.map(o => o.cloneNode(true)));
+  $('#langB').replaceChildren(...opts.map(o => o.cloneNode(true)));
+  $('#langA').value = settings.langA; $('#langB').value = settings.langB;
+  const onLang = which => {
+    settings.langA = $('#langA').value; settings.langB = $('#langB').value;
+    if (settings.langA === settings.langB) { // 同じ言語は選べない: もう片方を別の言語にする
+      const other = LANGS.find(l => l.code !== settings.langA).code;
+      if (which === 'A') { settings.langB = other; $('#langB').value = other; } else { settings.langA = other; $('#langA').value = other; }
+    }
+    saveSettings(); refreshLangUI();
+  };
+  $('#langA').addEventListener('change', () => onLang('A'));
+  $('#langB').addEventListener('change', () => onLang('B'));
+  $('#swap').addEventListener('click', () => {
+    [settings.langA, settings.langB] = [settings.langB, settings.langA];
+    $('#langA').value = settings.langA; $('#langB').value = settings.langB; saveSettings(); refreshLangUI();
+  });
+
+  $('#p-rt').innerHTML = liveHTML('rt', { optsHTML: '<label class="tog"><input type="checkbox" id="rtSpeak"> 翻訳を読み上げる(イヤホン推奨)</label>' });
+  $('#p-tx').innerHTML = liveHTML('tx', { plain: true, optsHTML: '<label class="tog"><input type="checkbox" id="txTr"> 翻訳も併記する</label>' });
+
+  talk = initTalk();
+  rt = initLive('rt', { translate: () => true, speak: () => $('#rtSpeak').checked, fileLabel: 'subtitles',
+    empty: '開始を押すと、話した内容が字幕のように翻訳されます。', idleText: '待機中' });
+  tx = initLive('tx', { translate: () => $('#txTr').checked, speak: null, fileLabel: 'transcript',
+    empty: '開始を押すと、話した内容が文字になります。', idleText: '待機中' });
+  initRec(); initSettings(); refreshLangUI();
+
+  $('#clearHist').addEventListener('click', () => {
+    if (!confirm('会話・字幕・文字起こしの履歴を消去しますか?(録音は消えません)')) return;
+    talk.clear(); rt.clear(); tx.clear();
+  });
+
+  $$('nav button').forEach(b => b.addEventListener('click', async () => {
+    const t = b.dataset.tab;
+    await stopCurrent();
+    $$('nav button').forEach(x => x.setAttribute('aria-selected', String(x === b)));
+    $$('.panel').forEach(p => p.classList.toggle('active', p.id === 'p-' + t));
+    $('.langbar').style.display = t === 'set' ? 'none' : '';
+  }));
+
+  const net = () => { const c = $('#engineChip'); if (!navigator.onLine) { c.textContent = 'オフライン'; c.classList.add('warn'); } else { c.classList.remove('warn'); if (c.textContent === 'オフライン') c.textContent = '翻訳: 未使用'; } };
+  addEventListener('online', net); addEventListener('offline', net); net();
+
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+init();
+</script>
+</body>
+</html>

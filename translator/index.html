@@ -393,7 +393,7 @@ const srErrMsg = e => ({
   'audio-capture': 'マイクが見つかりません。',
   'network': '音声認識サーバーに接続できません。通信状況を確認してください。',
   'language-not-supported': 'この言語の音声認識に対応していません。'
-}[e] || ('音声認識エラー: ' + e));
+}[e] || '音声認識エラー') + ' [' + e + ']';
 
 function makeRecognizer(o) {
   let rec = null, want = false, running = false, done = false, errs = 0, timer = null;
@@ -503,7 +503,8 @@ async function stopCurrent() {
   await Promise.race([c.done, sleep(2000)]);
 }
 async function startSession(o) {
-  await stopCurrent();
+  // iPhoneのSafariは、タップ直後に同期的に認識を始めないと拒否するため、待機は必要なときだけ行う
+  if (current) await stopCurrent();
   const ses = { id: o.id, ended: false, rec: null, recorder: null, timer: null, t0: Date.now() };
   ses.done = new Promise(r => { ses._res = r; });
   current = ses;
@@ -517,21 +518,21 @@ async function startSession(o) {
   };
   ses.stop = () => { if (ses.rec) ses.rec.stop(); else end(); };
   if (o.recognize && !SRC) { toast('このブラウザは音声認識に未対応です。Android は Chrome、iPhone は Safari で開いてください。', 5000); await end(); return null; }
-  if (o.record) {
-    try { ses.recorder = await startRecorder(o.meter); }
-    catch (e) { toast(msgOfMediaErr(e), 5000); if (!o.recognize) { await end(); return null; } }
-    if (ses.ended) { if (ses.recorder) await ses.recorder.stop(); return null; }
-  }
   ses.t0 = Date.now();
   if (o.recognize) {
     ses.rec = makeRecognizer({
       lang: o.lang, auto: o.auto !== false,
       onInterim: t => o.onInterim && o.onInterim(t),
       onFinal: t => o.onFinal && o.onFinal(t, Date.now() - ses.t0),
-      onError: e => toast(srErrMsg(e), 4500),
+      onError: e => toast(srErrMsg(e), 6000),
       onEnd: end
     });
-    ses.rec.start();
+    ses.rec.start(); // 録音より先に、タップ操作の中で開始する
+  }
+  if (o.record) {
+    try { ses.recorder = await startRecorder(o.meter); }
+    catch (e) { toast(msgOfMediaErr(e), 5000); if (!o.recognize) { await end(); return null; } }
+    if (ses.ended) { if (ses.recorder) await ses.recorder.stop(); return null; }
   }
   ses.timer = setInterval(() => o.onTick && o.onTick(Math.floor((Date.now() - ses.t0) / 1000)), 500);
   lockWake();
@@ -586,7 +587,6 @@ function initTalk() {
   ['A', 'B'].forEach(side => {
     $('#talk' + side).addEventListener('click', () => {
       if (current && current.id === 'talk' + side) { current.stop(); return; }
-      unlockTTS();
       const from = langObj(side), to = langObj(side === 'A' ? 'B' : 'A');
       let got = '';
       setUI(side, true);
@@ -634,7 +634,6 @@ function initLive(id, cfg) {
   }
   q('Btn').addEventListener('click', async () => {
     if (current && current.id === id) { current.stop(); return; }
-    unlockTTS();
     const A = langObj('A'), B = langObj('B');
     const sessLines = []; pending = [];
     const doRec = q('Rec').checked;
@@ -839,6 +838,7 @@ function init() {
   tx = initLive('tx', { translate: () => $('#txTr').checked, speak: null, fileLabel: 'transcript',
     empty: '開始を押すと、話した内容が文字になります。', idleText: '待機中' });
   initRec(); initSettings(); refreshLangUI();
+  ['nav button', '#swap', 'select', '#talkSpeak', '#rtSpeak'].forEach(sel => $$(sel).forEach(el => el.addEventListener('click', unlockTTS, { once: true })));
 
   $('#clearHist').addEventListener('click', () => {
     if (!confirm('会話・字幕・文字起こしの履歴を消去しますか?(録音は消えません)')) return;

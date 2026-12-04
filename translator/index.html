@@ -53,7 +53,7 @@ main{flex:1;min-height:0;position:relative}
 .panel.active{display:flex}
 .panel.scroll{overflow-y:auto;overflow-x:hidden}
 
-nav{display:grid;grid-template-columns:repeat(5,1fr);background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav{display:grid;grid-template-columns:repeat(3,1fr);background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 nav button{display:flex;flex-direction:column;align-items:center;gap:.1rem;padding:.45rem 0 .4rem;border:0;background:none;color:var(--muted);font-size:.7rem;min-height:3.25rem}
 nav button[aria-selected=true]{color:var(--accent);font-weight:700}
 svg.i{width:1.5rem;height:1.5rem;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -101,11 +101,15 @@ svg.i{width:1.5rem;height:1.5rem;fill:none;stroke:currentColor;stroke-width:1.8;
 .meter i{display:block;height:100%;width:0;background:var(--rec);transition:width .08s linear}
 .big{min-height:3.5rem;border:0;border-radius:1rem;background:var(--accent);color:var(--on-accent);font-weight:700;font-size:1.1rem;display:flex;align-items:center;justify-content:center;gap:.6rem;flex-shrink:0}
 .big.on{background:var(--rec);color:#fff}
-.opts{display:flex;flex-wrap:wrap;gap:.1rem 1.25rem;flex-shrink:0}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:0 .75rem;flex-shrink:0}
 
-/* 録音 */
-.timer{font-size:3rem;font-weight:700;text-align:center;font-variant-numeric:tabular-nums;letter-spacing:.02em;line-height:1.1}
-.timer.on{color:var(--rec)}
+/* 録音一覧・表示切り替え */
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:.2rem;padding:.2rem;background:var(--soft);border-radius:.7rem;flex-shrink:0}
+.seg button{min-height:2.4rem;border:0;border-radius:.5rem;background:transparent;color:var(--muted);font-weight:600}
+.seg button[aria-selected=true]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.15)}
+.view{flex:1;min-height:0;display:flex;flex-direction:column;gap:.6rem}
+.view[hidden]{display:none}
+#rtRecs{overflow-y:auto}
 h2{font-size:.95rem;margin:.4rem 0 .1rem}
 .reclist{display:flex;flex-direction:column;gap:.6rem}
 .rec{background:var(--surface);border:1px solid var(--line);border-radius:.9rem;padding:.7rem .8rem;display:flex;flex-direction:column;gap:.5rem}
@@ -155,19 +159,28 @@ input[type=range]{width:100%;accent-color:var(--accent)}
       <label class="tog"><input type="checkbox" id="talkSpeak" checked> 翻訳を読み上げる</label>
     </section>
 
-    <section id="p-rt" class="panel" aria-label="リアルタイム翻訳"></section>
-    <section id="p-tx" class="panel" aria-label="文字起こし"></section>
-
-    <section id="p-rec" class="panel scroll" aria-label="録音">
-      <div class="timer" id="recTimer">00:00</div>
-      <div class="meter" id="recMeter"><i></i></div>
-      <button class="big" id="recBtn">録音を開始</button>
-      <label class="tog"><input type="checkbox" id="recTx" checked> 文字起こしも同時に行う(自分の言語)</label>
-      <label class="tog"><input type="checkbox" id="recTr"> 文字起こしを翻訳する</label>
-      <div class="live-line" id="recLive" aria-live="polite"></div>
-      <div class="log" id="recLines" style="flex:none;overflow:visible"></div>
-      <h2>保存した録音</h2>
-      <div class="reclist" id="recList"></div>
+    <section id="p-rt" class="panel" aria-label="リアルタイム翻訳">
+      <div class="seg" role="tablist" aria-label="表示">
+        <button data-v="live" aria-selected="true">字幕</button>
+        <button data-v="recs" aria-selected="false">録音一覧</button>
+      </div>
+      <div class="view" id="rtLive">
+        <div class="live-head"><span class="hint" id="rtHint"></span>
+          <div class="mini"><button id="rtCopy">コピー</button><button id="rtSave">保存</button><button id="rtClear">消去</button></div></div>
+        <div class="log" id="rtLog"></div>
+        <div class="livecard" id="rtCard"><p class="o" id="rtO"></p><p class="t" id="rtT"></p></div>
+        <div class="meter" id="rtMeter"><i></i></div>
+        <div class="opts">
+          <label class="tog"><input type="checkbox" id="rtTx" checked> 文字にする</label>
+          <label class="tog"><input type="checkbox" id="rtTr" checked> 翻訳する</label>
+          <label class="tog"><input type="checkbox" id="rtSpeak"> 読み上げ</label>
+          <label class="tog"><input type="checkbox" id="rtRec"> 録音を保存</label>
+        </div>
+        <button class="big" id="rtBtn">開始</button>
+      </div>
+      <div class="view" id="rtRecs" hidden>
+        <div class="reclist" id="recList"></div>
+      </div>
     </section>
 
     <section id="p-set" class="panel scroll" aria-label="設定">
@@ -204,7 +217,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
       <div class="card">
         <h2>データ</h2>
         <button class="act" id="clearHist">会話と字幕の履歴を消去</button>
-        <p class="note">録音は「録音」タブから1件ずつ削除できます。履歴と録音はこの端末のブラウザ内にだけ保存されます。</p>
+        <p class="note">録音は「リアルタイム翻訳」の「録音一覧」から1件ずつ削除できます。履歴と録音はこの端末のブラウザ内にだけ保存されます。</p>
       </div>
       <div class="card">
         <h2>ホーム画面に追加</h2>
@@ -215,9 +228,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 
   <nav role="tablist" aria-label="機能">
     <button role="tab" data-tab="talk" aria-selected="true"><svg class="i" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>会話</button>
-    <button role="tab" data-tab="rt" aria-selected="false"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 11h4M13 11h4M7 15h10"/></svg>リアルタイム</button>
-    <button role="tab" data-tab="tx" aria-selected="false"><svg class="i" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7"/></svg>文字起こし</button>
-    <button role="tab" data-tab="rec" aria-selected="false"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5" fill="currentColor"/></svg>録音</button>
+    <button role="tab" data-tab="rt" aria-selected="false"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 11h4M13 11h4M7 15h10"/></svg>リアルタイム翻訳</button>
     <button role="tab" data-tab="set" aria-selected="false"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>設定</button>
   </nav>
 </div>
@@ -606,16 +617,6 @@ function initTalk() {
 }
 
 /* ========== リアルタイム翻訳・文字起こしタブ ========== */
-function liveHTML(id, o) {
-  return `
-    <div class="live-head"><span class="hint" id="${id}Hint"></span>
-      <div class="mini"><button id="${id}Copy">コピー</button><button id="${id}Save">保存</button><button id="${id}Clear">消去</button></div></div>
-    <div class="log" id="${id}Log"></div>
-    <div class="livecard ${o.plain ? 'plain' : ''}" id="${id}Card"><p class="o" id="${id}O"></p><p class="t" id="${id}T"></p></div>
-    <div class="meter" id="${id}Meter"><i></i></div>
-    <div class="opts">${o.optsHTML}<label class="tog"><input type="checkbox" id="${id}Rec"> 同時に録音する</label></div>
-    <button class="big" id="${id}Btn">開始</button>`;
-}
 function initLive(id, cfg) {
   const q = k => $('#' + id + k);
   let lines = store.get('pt.live.' + id, []).map(l => (l.tr === '' ? Object.assign(l, { tr: '(未翻訳)' }) : l));
@@ -639,10 +640,12 @@ function initLive(id, cfg) {
     if (current && current.id === id) { current.stop(); return; }
     const A = langObj('A'), B = langObj('B');
     const sessLines = []; pending = [];
-    const doRec = q('Rec').checked;
-    setBtn(true, 0); q('O').textContent = '話してください…'; q('T').textContent = ''; q('Card').classList.remove('done');
+    const doRec = q('Rec').checked, doTx = $('#rtTx').checked;
+    if (!doRec && !doTx) return toast('「文字にする」か「録音を保存」のどちらかをオンにしてください');
+    setBtn(true, 0); q('O').textContent = doTx ? '話してください…' : '録音中…'; q('T').textContent = ''; q('Card').classList.remove('done');
+    q('Card').classList.toggle('plain', !cfg.translate());
     const ses = await startSession({
-      id, recognize: true, record: doRec, lang: A, auto: true, meter: q('Meter'),
+      id, recognize: doTx, record: doRec, lang: A, auto: true, meter: q('Meter'),
       onInterim(text) {
         q('Card').classList.remove('done');
         if (text) q('O').textContent = text;
@@ -675,7 +678,7 @@ function initLive(id, cfg) {
         setBtn(false); idle(); persist();
         await Promise.allSettled(pending);
         if (rr && rr.blob.size > 0 && rr.duration >= 1) {
-          try { await saveRecording(rr, sessLines.map(bare), A.code, B.code); toast('録音を保存しました(録音タブ)'); renderRecs(); }
+          try { await saveRecording(rr, sessLines.map(bare), A.code, B.code); toast('録音を保存しました(録音一覧)'); renderRecs(); }
           catch (_) { toast('録音を保存できませんでした'); }
         }
       }
@@ -723,42 +726,6 @@ async function renderRecs() {
         h('button', { class: 'del', onclick: async () => { if (confirm('この録音を削除しますか?')) { await DB.del(r.id); renderRecs(); } } }, '削除')));
   }));
 }
-function initRec() {
-  const btn = $('#recBtn');
-  btn.addEventListener('click', async () => {
-    if (current && current.id === 'rec') { current.stop(); return; }
-    const A = langObj('A'), B = langObj('B');
-    const tx = $('#recTx').checked, tr = tx && $('#recTr').checked;
-    const sessLines = []; const pending = []; const box = $('#recLines'); box.replaceChildren();
-    const setUI = on => { btn.classList.toggle('on', on); btn.textContent = on ? '録音を停止' : '録音を開始'; $('#recTimer').classList.toggle('on', on); if (!on) $('#recLive').textContent = ''; };
-    setUI(true); $('#recTimer').textContent = '00:00';
-    const ses = await startSession({
-      id: 'rec', record: true, recognize: tx, lang: A, auto: true, meter: $('#recMeter'),
-      onInterim: t => { $('#recLive').textContent = t; },
-      onFinal(text, ts) {
-        const l = { ts, text, from: A.code, to: B.code }; if (tr) l.tr = '';
-        sessLines.push(l); const row = mkRow(l); box.append(row);
-        if (tr) pending.push((async () => {
-          try { l.tr = (await translate(text, A, B)).text; } catch (_) { l.tr = '(翻訳できませんでした)'; }
-          fillRow(row, l);
-        })());
-      },
-      onTick: s => { $('#recTimer').textContent = fmtTs(s * 1000); },
-      async onEnd(rr) {
-        setUI(false);
-        await Promise.allSettled(pending);
-        if (rr && rr.blob.size > 0) {
-          try { await saveRecording(rr, sessLines.map(bare), A.code, B.code); toast('録音を保存しました'); }
-          catch (_) { toast('録音を保存できませんでした'); }
-          box.replaceChildren(); renderRecs();
-        }
-      }
-    });
-    if (!ses) setUI(false);
-  });
-  renderRecs();
-}
-
 /* ========== 設定タブ ========== */
 function initSettings() {
   const note = {
@@ -823,12 +790,11 @@ function initSettings() {
 }
 
 /* ========== 起動 ========== */
-let talk, rt, tx;
+let talk, rt;
 function refreshLangUI() {
   const A = langObj('A'), B = langObj('B');
   $('#talkAName').textContent = A.name; $('#talkBName').textContent = B.name;
   $('#rtHint').textContent = `${A.name} → ${B.name}`;
-  $('#txHint').textContent = `${A.name}の文字起こし`;
 }
 function init() {
   const opts = LANGS.map(l => h('option', { value: l.code }, l.name));
@@ -850,20 +816,21 @@ function init() {
     $('#langA').value = settings.langA; $('#langB').value = settings.langB; saveSettings(); refreshLangUI();
   });
 
-  $('#p-rt').innerHTML = liveHTML('rt', { optsHTML: '<label class="tog"><input type="checkbox" id="rtSpeak"> 翻訳を読み上げる(イヤホン推奨)</label>' });
-  $('#p-tx').innerHTML = liveHTML('tx', { plain: true, optsHTML: '<label class="tog"><input type="checkbox" id="txTr"> 翻訳も併記する</label>' });
-
   talk = initTalk();
-  rt = initLive('rt', { translate: () => true, speak: () => $('#rtSpeak').checked, fileLabel: 'subtitles',
-    empty: '開始を押すと、話した内容が字幕のように翻訳されます。', idleText: '待機中' });
-  tx = initLive('tx', { translate: () => $('#txTr').checked, speak: null, fileLabel: 'transcript',
-    empty: '開始を押すと、話した内容が文字になります。', idleText: '待機中' });
-  initRec(); initSettings(); refreshLangUI();
+  rt = initLive('rt', { translate: () => $('#rtTr').checked, speak: () => $('#rtSpeak').checked, fileLabel: 'realtime',
+    empty: '開始を押すと、話した内容が字幕のように翻訳されます。「翻訳する」をオフにすると文字起こしだけになります。読み上げはイヤホンでの利用をおすすめします。', idleText: '待機中' });
+  $$('#p-rt .seg button').forEach(b => b.addEventListener('click', () => {
+    const v = b.dataset.v;
+    $$('#p-rt .seg button').forEach(x => x.setAttribute('aria-selected', String(x === b)));
+    $('#rtLive').hidden = v !== 'live'; $('#rtRecs').hidden = v !== 'recs';
+    if (v === 'recs') renderRecs();
+  }));
+  renderRecs(); initSettings(); refreshLangUI();
   ['nav button', '#swap', 'select', '#talkSpeak', '#rtSpeak'].forEach(sel => $$(sel).forEach(el => el.addEventListener('click', unlockTTS, { once: true })));
 
   $('#clearHist').addEventListener('click', () => {
-    if (!confirm('会話・字幕・文字起こしの履歴を消去しますか?(録音は消えません)')) return;
-    talk.clear(); rt.clear(); tx.clear();
+    if (!confirm('会話と字幕の履歴を消去しますか?(録音は消えません)')) return;
+    talk.clear(); rt.clear();
   });
 
   $$('nav button').forEach(b => b.addEventListener('click', async () => {

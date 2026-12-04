@@ -197,6 +197,9 @@ input[type=range]{width:100%;accent-color:var(--accent)}
         <h2>この端末の対応状況</h2>
         <ul id="diag"></ul>
         <p class="note">音声認識はブラウザの機能を使います。Android は Chrome、iPhone は Safari で https のページとして開いてください。</p>
+        <button class="act" id="testMic">① マイクだけをテスト</button>
+        <button class="act" id="testSr">② 音声認識だけをテスト(8秒間話す)</button>
+        <pre id="diagOut" class="note" style="white-space:pre-wrap;word-break:break-all;margin:0;min-height:3rem"></pre>
       </div>
       <div class="card">
         <h2>データ</h2>
@@ -798,6 +801,24 @@ function initSettings() {
     ['音声認識', !!SRC], ['音声の読み上げ', 'speechSynthesis' in window], ['録音', !!(navigator.mediaDevices && window.MediaRecorder)],
     ['端末内翻訳(Chrome)', 'Translator' in self], ['安全な接続(https)', window.isSecureContext]
   ];
+  const out = $('#diagOut'); const dlog = m => { out.textContent += m + '\n'; };
+  const ios = (navigator.userAgent.match(/OS (\d+[_\d]*) like Mac/) || [])[1];
+  const head = () => { out.textContent = '端末: ' + (ios ? 'iOS ' + ios.replace(/_/g, '.') : navigator.userAgent.slice(0, 60)) + '\n'; };
+  $('#testMic').addEventListener('click', async () => {
+    head(); dlog('マイク: 確認中…');
+    try { const st = await navigator.mediaDevices.getUserMedia({ audio: true }); st.getTracks().forEach(t => t.stop()); dlog('マイク: OK(許可されています)'); }
+    catch (e) { dlog('マイク: NG [' + (e.name || e) + '] ' + (e.message || '')); }
+  });
+  $('#testSr').addEventListener('click', () => {
+    head(); if (!SRC) return dlog('音声認識: このブラウザは非対応です');
+    const r = new SRC(); r.lang = langObj('A').sr; r.interimResults = true;
+    ['start', 'audiostart', 'speechstart', 'speechend', 'audioend', 'end', 'nomatch'].forEach(n => r.addEventListener(n, () => dlog('イベント: ' + n)));
+    r.onerror = e => dlog('エラー: [' + e.error + '] ' + (e.message || ''));
+    r.onresult = e => dlog('結果: ' + e.results[e.results.length - 1][0].transcript);
+    dlog('音声認識: 開始。何か話してください(8秒)');
+    try { r.start(); } catch (e) { dlog('開始失敗: ' + e); }
+    setTimeout(() => { try { r.stop(); } catch (_) {} }, 8000);
+  });
   $('#diag').replaceChildren(...diag.map(([n, ok]) => h('li', null, h('span', null, n), h('span', { class: ok ? 'ok' : 'ng' }, ok ? '対応' : '非対応'))));
 }
 

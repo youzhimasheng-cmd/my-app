@@ -609,7 +609,7 @@ function initTalk() {
         id: 'talk' + side, recognize: true, record: false, lang: from, auto: false,
         onInterim: t => { $('#talkLive').textContent = t; },
         onFinal: t => { got += (got ? ' ' : '') + t; },
-        onEnd: () => { setUI(side, false); $('#talkLive').textContent = ''; if (got) addTalk(side, got, from, to); }
+        onEnd: () => { setUI(side, false); $('#talkLive').textContent = ''; if (got) addTalk(side, got, from, to); else toast('音声が聞き取れませんでした。ボタンを押したら、すぐに大きめの声で話してください。', 5000); }
       });
     });
   });

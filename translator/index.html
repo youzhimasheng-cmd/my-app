@@ -794,7 +794,7 @@ let talk, rt;
 function refreshLangUI() {
   const A = langObj('A'), B = langObj('B');
   $('#talkAName').textContent = A.name; $('#talkBName').textContent = B.name;
-  $('#rtHint').textContent = `${A.name} → ${B.name}`;
+  $('#rtHint').textContent = $('#rtTr') && !$('#rtTr').checked ? `${A.name}の文字起こし` : `${A.name} → ${B.name}`;
 }
 function init() {
   const opts = LANGS.map(l => h('option', { value: l.code }, l.name));
@@ -819,6 +819,7 @@ function init() {
   talk = initTalk();
   rt = initLive('rt', { translate: () => $('#rtTr').checked, speak: () => $('#rtSpeak').checked, fileLabel: 'realtime',
     empty: '開始を押すと、話した内容が字幕のように翻訳されます。「翻訳する」をオフにすると文字起こしだけになります。読み上げはイヤホンでの利用をおすすめします。', idleText: '待機中' });
+  $('#rtTr').addEventListener('change', refreshLangUI);
   $$('#p-rt .seg button').forEach(b => b.addEventListener('click', () => {
     const v = b.dataset.v;
     $$('#p-rt .seg button').forEach(x => x.setAttribute('aria-selected', String(x === b)));

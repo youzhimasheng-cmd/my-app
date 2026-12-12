@@ -17,25 +17,32 @@
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;-webkit-tap-highlight-color:transparent}
-.wrap{max-width:640px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 18px) 16px calc(env(safe-area-inset-bottom) + 40px)}
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-.head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+/* 上に固定するバー：タイトル・更新・項目タブ */
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
+.bar-in{max-width:640px;margin:0 auto;padding:14px 16px 0}
+.head{display:flex;align-items:center;justify-content:space-between;gap:12px}
 h1{margin:0;font-size:1.5rem;letter-spacing:.02em}
-.sub{margin:2px 0 0;color:var(--sub);font-size:.85rem}
-#reload{flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:.85rem;border-radius:999px;padding:6px 14px;cursor:pointer}
-.dates{display:flex;gap:8px;overflow-x:auto;padding:14px 16px 6px;margin:0 -16px}
-.dates button{flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:.9rem;padding:6px 14px;border-radius:999px;cursor:pointer}
-.dates button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
-.cats{display:flex;gap:8px;overflow-x:auto;padding:4px 16px 6px;margin:0 -16px}
-.cats button{flex:none;border:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;font-size:.9rem;padding:5px 14px;border-radius:10px;cursor:pointer}
-.cats button[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:700}
-.updated{color:var(--sub);font-size:.8rem;margin:8px 0 0}
-.point{background:var(--accent-soft);border-radius:14px;padding:14px 16px;margin:14px 0 4px}
+.upd{display:flex;align-items:center;gap:8px;color:var(--sub);font-size:.8rem;white-space:nowrap}
+#reload{flex:none;width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--sub);display:grid;place-items:center;cursor:pointer;padding:0}
+#reload svg{width:18px;height:18px}
+#reload.spin svg{animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.cats{display:flex;gap:6px;overflow-x:auto;padding:12px 16px 12px;margin:0 -16px;scrollbar-width:none}
+.cats::-webkit-scrollbar{display:none}
+.cats button{flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:.88rem;font-weight:600;padding:7px 12px;border-radius:999px;cursor:pointer}
+.cats button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.wrap{max-width:640px;margin:0 auto;padding:6px 16px calc(env(safe-area-inset-bottom) + 40px)}
+.dates{display:flex;gap:8px;overflow-x:auto;padding:8px 16px 4px;margin:0 -16px;scrollbar-width:none}
+.dates::-webkit-scrollbar{display:none}
+.dates button{flex:none;border:1px solid var(--line);background:transparent;color:var(--sub);font:inherit;font-size:.85rem;padding:3px 12px;border-radius:999px;cursor:pointer}
+.dates button[aria-pressed="true"]{color:var(--accent);border-color:var(--accent);font-weight:700}
+.point{background:var(--accent-soft);border-radius:14px;padding:14px 16px;margin:12px 0 4px}
 .point h2{margin:0 0 6px;font-size:.95rem;color:var(--accent)}
 .point ol{margin:0;padding-left:1.2em}
 .point li{margin:3px 0}
-h2.sec{font-size:1.1rem;margin:26px 0 10px;padding-left:10px;border-left:4px solid var(--accent)}
+h2.sec{font-size:1.1rem;margin:22px 0 10px;padding-left:10px;border-left:4px solid var(--accent)}
 article{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:0 0 10px}
 article h3{margin:0 0 4px;font-size:1rem;line-height:1.45}
 article p{margin:0 0 8px;font-size:.93rem}
@@ -46,42 +53,47 @@ article a{color:var(--accent);font-size:.85rem;text-decoration:none;word-break:b
 </style>
 </head>
 <body>
-<div class="wrap">
-  <div class="head">
-    <div>
+<header class="bar">
+  <div class="bar-in">
+    <div class="head">
       <h1>朝のニュース</h1>
-      <p class="sub">ベトナムの社会・経済 / 旬のニュース / 日本企業情報</p>
+      <div class="upd">
+        <span id="updated"></span>
+        <button id="reload" type="button" aria-label="最新に更新">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+        </button>
+      </div>
     </div>
-    <button id="reload" type="button">更新</button>
+    <nav class="cats" id="cats" aria-label="項目"></nav>
   </div>
+</header>
+<div class="wrap">
   <nav class="dates" id="dates" aria-label="日付"></nav>
-  <nav class="cats" id="cats" aria-label="項目"></nav>
-  <p class="updated" id="updated"></p>
   <main id="app"><p class="msg">読み込み中…</p></main>
 </div>
 <script>
 (function(){
-  var app=document.getElementById("app"),datesEl=document.getElementById("dates"),updatedEl=document.getElementById("updated");
-  var catsEl=document.getElementById("cats");
+  var app=document.getElementById("app"),datesEl=document.getElementById("dates"),updatedEl=document.getElementById("updated"),catsEl=document.getElementById("cats"),reloadBtn=document.getElementById("reload");
   var CATS=[{label:"すべて",match:null},{label:"社会・経済",match:"社会・経済"},{label:"旬",match:"旬"},{label:"日本企業情報",match:"日本企業"}];
-  var cat=0;
-  var briefs=[],selected=null;
+  var cat=0,briefs=[],selected=null;
   var DOW=["日","月","火","水","木","金","土"];
   function mk(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
   function label(d){var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(d||"");if(!m)return d||"";var dt=new Date(+m[1],+m[2]-1,+m[3]);return (+m[2])+"/"+(+m[3])+"（"+DOW[dt.getDay()]+"）"}
+  function shortUpdated(s){var m=/(\d{4})\/(\d{2})\/(\d{2})\s+(\d{2}:\d{2})/.exec(s||"");return m?("更新: "+(+m[2])+"/"+(+m[3])+" "+m[4]):""}
   function safeUrl(u){return typeof u==="string"&&/^https:\/\//.test(u)?u:null}
-  function showMsg(t){app.replaceChildren(mk("p","msg",t));datesEl.replaceChildren();catsEl.replaceChildren();updatedEl.textContent=""}
+  function showMsg(t){app.replaceChildren(mk("p","msg",t));datesEl.replaceChildren();updatedEl.textContent=""}
   function renderCats(){
     catsEl.replaceChildren();
     CATS.forEach(function(c,i){
       var btn=mk("button",null,c.label);btn.type="button";
       btn.setAttribute("aria-pressed",String(i===cat));
-      btn.addEventListener("click",function(){cat=i;render()});
+      btn.addEventListener("click",function(){cat=i;render();window.scrollTo(0,0)});
       catsEl.appendChild(btn);
     });
   }
   function renderDates(){
     datesEl.replaceChildren();
+    if(briefs.length<2)return;
     briefs.forEach(function(b){
       var btn=mk("button",null,label(b.date));btn.type="button";
       btn.setAttribute("aria-pressed",String(b.date===selected));
@@ -90,11 +102,13 @@ article a{color:var(--accent);font-size:.85rem;text-decoration:none;word-break:b
     });
   }
   function render(){
+    renderCats();
     if(!briefs.length){showMsg("まだニュースがありません。");return}
     var b=briefs.find(function(x){return x.date===selected})||briefs[0];
-    selected=b.date;renderDates();renderCats();
-    updatedEl.textContent=b.updatedAt?("更新: "+b.updatedAt):"";
+    selected=b.date;renderDates();
+    updatedEl.textContent=shortUpdated(b.updatedAt);
     var frag=document.createDocumentFragment();
+    if(briefs.length>=1){frag.appendChild(mk("p","empty",label(b.date)+"の朝刊"))}
     if(cat===0&&Array.isArray(b.highlights)&&b.highlights.length){
       var box=mk("div","point");box.appendChild(mk("h2",null,"今日のポイント"));
       var ol=mk("ol");b.highlights.forEach(function(h){ol.appendChild(mk("li",null,String(h)))});
@@ -121,16 +135,19 @@ article a{color:var(--accent);font-size:.85rem;text-decoration:none;word-break:b
     app.replaceChildren(frag);
   }
   function load(){
+    reloadBtn.classList.add("spin");
     fetch("news.json?t="+Date.now(),{cache:"no-store"})
       .then(function(r){if(!r.ok)throw new Error(r.status);return r.json()})
       .then(function(j){
         briefs=(j&&Array.isArray(j.briefings)?j.briefings:[]).slice().sort(function(a,b){return a.date<b.date?1:-1}).slice(0,7);
         render();
       })
-      .catch(function(){if(!briefs.length)showMsg("読み込めませんでした。通信状況を確認して、「更新」を押してください。")});
+      .catch(function(){if(!briefs.length){renderCats();showMsg("読み込めませんでした。通信状況を確認して、右上の更新ボタンを押してください。")}})
+      .then(function(){reloadBtn.classList.remove("spin")});
   }
-  document.getElementById("reload").addEventListener("click",load);
+  reloadBtn.addEventListener("click",load);
   document.addEventListener("visibilitychange",function(){if(!document.hidden)load()});
+  renderCats();
   load();
   if("serviceWorker" in navigator){try{navigator.serviceWorker.register("sw.js")}catch(e){}}
 })();

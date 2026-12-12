@@ -1,0 +1,73 @@
+{
+  "briefings": [
+    {
+      "date": "2026-12-12",
+      "updatedAt": "2026/12/12 22:25（ベトナム時間）",
+      "highlights": [
+        "世界銀行とADBが、ベトナムの2026年の成長率見通しをそろって9%前後に引き上げた。",
+        "11月は主要な輸出品が減り、1〜11月の貿易収支は約78億ドルの赤字。",
+        "2027年のテト休みは、公務員は2/4〜2/10の7日間に決定。ガソリンは7回連続の値下げのあと、小幅に値上がりした。"
+      ],
+      "sections": [
+        {
+          "name": "ベトナムの社会・経済",
+          "items": [
+            {
+              "title": "世界銀行：成長率は30年で最高の勢い",
+              "summary": "12月9日公表の経済アップデートによると、2026年1〜9月のGDPは前年同期比9%増。通年では少なくとも9.2%の成長が見込まれる。FDI・輸出・投資の拡大に伴い、輸入も急増している。",
+              "source": "Báo Đầu tư",
+              "url": "https://baodautu.vn/world-bank-kinh-te-viet-nam-tang-truong-manh-nho-xuat-khau-d757262.html"
+            },
+            {
+              "title": "ADB：2026年の成長率予測を9%に上方修正",
+              "summary": "同じく12月9日のアジア開発見通しで、2026年の予測を7.8%から9%へ、2027年も7.6%から8.2%へ引き上げた。理由は輸出の好調と公共投資の増加。",
+              "source": "Tạp chí Kinh tế - Tài chính",
+              "url": "https://tapchikinhtetaichinh.vn/adb-nang-trien-vong-tang-truong-viet-nam-noi-bat-trong-khu-vuc-174971.html"
+            },
+            {
+              "title": "11月は主要輸出品が減少、貿易収支は赤字",
+              "summary": "閣議の報告では、携帯電話・縫製品・木製家具・履物などが11月も減少。1〜11月の貿易収支は約78.1億ドルの赤字で、国内企業部門の赤字拡大が目立つ。公共投資の執行の遅れも課題として挙がった。",
+              "source": "VietnamPlus",
+              "url": "https://en.vietnamplus.vn/cabinet-meeting-pushes-december-sprint-with-double-digit-growth-in-sight-for-2027-post356428.vnp"
+            },
+            {
+              "title": "銀行各行、貸出金利の引き下げを継続",
+              "summary": "国家銀行の指示を受け、多くの銀行が貸出金利を下げ続けている。テト向けの受注や原材料の資金需要が高まる時期で、企業のコスト負担の軽減につながる。",
+              "source": "VietnamPlus（日本語まとめ）",
+              "url": "https://stockbiz.vn/ja/latest"
+            }
+          ]
+        },
+        {
+          "name": "旬のニュース",
+          "items": [
+            {
+              "title": "2027年のテト休み、公務員は2/4〜2/10の7日間",
+              "summary": "政府は、10日間案ではなく7日間案を承認した。公務員・公的機関の休みは2027年2月4日から10日まで。",
+              "source": "VnExpress International",
+              "url": "https://e.vnexpress.net/vietnam-tet/tag-1034209-1.html"
+            },
+            {
+              "title": "テトに向けた準備が本格化（ホーチミン市・ハノイ）",
+              "summary": "ホーチミン市の労働総連盟は、約37万人の組合員・労働者にテトの贈り物として計3,700億ドンを銀行振込で支給する。ハノイは年末年始とテトの渋滞対策として迂回ルートを発表。ホーチミン市は、グエンフエ花通りのデザインも発表した。",
+              "source": "VietnamNet",
+              "url": "https://vietnamnet.vn/en/tet-2027-tag692032.html"
+            },
+            {
+              "title": "ガソリン価格、7回連続の値下げのあと小幅値上げ",
+              "summary": "12月10日15時から、国内のガソリン価格が小幅に上がった。11月初めから7回連続で下がっていた。",
+              "source": "Báo Mới",
+              "url": "https://baomoi.com/?p=26587"
+            },
+            {
+              "title": "テト前に金融詐欺が急増、注意喚起",
+              "summary": "旧正月が近づくなか、金融・銀行をかたる詐欺が目に見えて増えており、銀行と警察が相次いで警告を出している。",
+              "source": "Vietnam News Agency",
+              "url": "https://vnanet.vn/en/tin-tuc/economy-423/page/16.html"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

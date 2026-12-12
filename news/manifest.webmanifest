@@ -1,0 +1,16 @@
+{
+  "name": "朝のニュース",
+  "short_name": "朝のニュース",
+  "description": "ベトナムの社会・経済と旬のニュースを毎朝まとめて読む",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f6f5f1",
+  "theme_color": "#0f6b5c",
+  "lang": "ja",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

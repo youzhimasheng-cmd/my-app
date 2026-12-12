@@ -1,6 +1,6 @@
 {
-  "name": "朝のニュース",
-  "short_name": "朝のニュース",
+  "name": "VNニュース",
+  "short_name": "VNニュース",
   "description": "ベトナムの社会・経済と旬のニュースを毎朝まとめて読む",
   "start_url": "./",
   "scope": "./",

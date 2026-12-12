@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1d4ed8">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="CPK評価">
+  <title>CPK評価</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <h1 id="title">CPK評価</h1>
+    <span id="lot" class="lot"></span>
+  </header>
+
+  <main id="view"></main>
+
+  <nav class="tabs" id="tabs">
+    <button data-tab="eval" class="on"><span>📊</span>評価</button>
+    <button data-tab="import"><span>📷</span>取込</button>
+    <button data-tab="data"><span>🗂</span>データ</button>
+    <button data-tab="settings"><span>⚙︎</span>設定</button>
+  </nav>
+
+  <div id="overlay"></div>
+  <div id="toast" class="toast" hidden></div>
+  <input id="file-cam" type="file" accept="image/*" capture="environment" hidden>
+  <input id="file-pick" type="file" accept="image/*,application/pdf" multiple hidden>
+  <input id="file-backup" type="file" accept="application/json,.json" hidden>
+
+  <script src="stats.js"></script>
+  <script src="sample.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

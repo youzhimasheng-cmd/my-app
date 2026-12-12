@@ -1,0 +1,16 @@
+{
+  "name": "CPK評価",
+  "short_name": "CPK",
+  "description": "工程内検査表の写真・PDFを読み取り、Cp・Cpkを自動評価",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4f6fb",
+  "theme_color": "#1d4ed8",
+  "lang": "ja",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

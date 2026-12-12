@@ -2,11 +2,11 @@
   "briefings": [
     {
       "date": "2026-12-12",
-      "updatedAt": "2026/12/12 22:25（ベトナム時間）",
+      "updatedAt": "2026/12/12 22:45（ベトナム時間）",
       "highlights": [
         "世界銀行とADBが、ベトナムの2026年の成長率見通しをそろって9%前後に引き上げた。",
-        "11月は主要な輸出品が減り、1〜11月の貿易収支は約78億ドルの赤字。",
-        "2027年のテト休みは、公務員は2/4〜2/10の7日間に決定。ガソリンは7回連続の値下げのあと、小幅に値上がりした。"
+        "2027年のテト休みは、公務員は2/4〜2/10の7日間に決定。ガソリンは7回連続の値下げのあと、小幅に値上がりした。",
+        "日本企業：12/1に経団連の訪問団と面会した副首相が、戦略分野への投資と中核技術の移転を求めた。"
       ],
       "sections": [
         {
@@ -64,6 +64,35 @@
               "summary": "旧正月が近づくなか、金融・銀行をかたる詐欺が目に見えて増えており、銀行と警察が相次いで警告を出している。",
               "source": "Vietnam News Agency",
               "url": "https://vnanet.vn/en/tin-tuc/economy-423/page/16.html"
+            }
+          ]
+        },
+        {
+          "name": "日本企業情報",
+          "items": [
+            {
+              "title": "副首相が経団連訪問団に、戦略分野への投資と技術移転を要請",
+              "summary": "12月1日、ファム・ザー・トゥック副首相は経団連の訪問団と面会し、AIや半導体など戦略分野での投資拡大と、中核技術の移転を日本企業に求めた。ベトナムは、資金を呼び込む段階から、戦略的な投資の土台づくりへ移ると説明した。",
+              "source": "The Star / Báo Mới",
+              "url": "https://www.thestar.com.my/business/business-news/2026/12/03/hanoi-targets-more-tokyo-investment-tech-transfer"
+            },
+            {
+              "title": "日系の対ベトナム投資、1〜9月は26.5億ドル（15.5%増）",
+              "summary": "2026年1〜9月に日本が登録したFDIは26.5億ドルで、前年同期比15.5%増。ベトナムで事業を行う日系企業は約2,000社で、投資は製造・加工が61%、電力の生産・配電が15%、不動産が12%を占める。",
+              "source": "VCCI",
+              "url": "https://vcci.com.vn/tin-tuc/don-dong-von-dau-tu-moi-tu-nhat-ban"
+            },
+            {
+              "title": "ホーチミン市で「日本企業ラウンドテーブル2026」を開催",
+              "summary": "12月10日、ホーチミン市の投資・貿易促進センターなどが共催。市の副委員長が、日本企業による市内での投資状況を紹介した。",
+              "source": "VietnamPlus",
+              "url": "https://en.vietnamplus.vn/japanese-businesses-invest-more-than-155-billion-usd-in-ho-chi-minh-city-post356981.vnp"
+            },
+            {
+              "title": "非製造業の日系企業、ベトナムを有望な投資先の2位に",
+              "summary": "JBICの調査で、非製造業の日本企業がベトナムを有望な投資先の2位に挙げ、米国を上回りインドに次ぐ順位となった。ベトナムで事業を行う196社のうち、70.4%が中国企業を手ごわい競争相手とみている。",
+              "source": "BBW",
+              "url": "https://bbw.vn/viet-nam-len-hang-2-trong-mat-doanh-nghiep-phi-san-xuat-nhat-62152.html"
             }
           ]
         }

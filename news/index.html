@@ -27,6 +27,9 @@ h1{margin:0;font-size:1.5rem;letter-spacing:.02em}
 .dates{display:flex;gap:8px;overflow-x:auto;padding:14px 16px 6px;margin:0 -16px}
 .dates button{flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:.9rem;padding:6px 14px;border-radius:999px;cursor:pointer}
 .dates button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.cats{display:flex;gap:8px;overflow-x:auto;padding:4px 16px 6px;margin:0 -16px}
+.cats button{flex:none;border:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;font-size:.9rem;padding:5px 14px;border-radius:10px;cursor:pointer}
+.cats button[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:700}
 .updated{color:var(--sub);font-size:.8rem;margin:8px 0 0}
 .point{background:var(--accent-soft);border-radius:14px;padding:14px 16px;margin:14px 0 4px}
 .point h2{margin:0 0 6px;font-size:.95rem;color:var(--accent)}
@@ -47,23 +50,36 @@ article a{color:var(--accent);font-size:.85rem;text-decoration:none;word-break:b
   <div class="head">
     <div>
       <h1>朝のニュース</h1>
-      <p class="sub">ベトナムの社会・経済 / 旬のニュース</p>
+      <p class="sub">ベトナムの社会・経済 / 旬のニュース / 日本企業情報</p>
     </div>
     <button id="reload" type="button">更新</button>
   </div>
   <nav class="dates" id="dates" aria-label="日付"></nav>
+  <nav class="cats" id="cats" aria-label="項目"></nav>
   <p class="updated" id="updated"></p>
   <main id="app"><p class="msg">読み込み中…</p></main>
 </div>
 <script>
 (function(){
   var app=document.getElementById("app"),datesEl=document.getElementById("dates"),updatedEl=document.getElementById("updated");
+  var catsEl=document.getElementById("cats");
+  var CATS=[{label:"すべて",match:null},{label:"社会・経済",match:"社会・経済"},{label:"旬",match:"旬"},{label:"日本企業情報",match:"日本企業"}];
+  var cat=0;
   var briefs=[],selected=null;
   var DOW=["日","月","火","水","木","金","土"];
   function mk(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
   function label(d){var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(d||"");if(!m)return d||"";var dt=new Date(+m[1],+m[2]-1,+m[3]);return (+m[2])+"/"+(+m[3])+"（"+DOW[dt.getDay()]+"）"}
   function safeUrl(u){return typeof u==="string"&&/^https:\/\//.test(u)?u:null}
-  function showMsg(t){app.replaceChildren(mk("p","msg",t));datesEl.replaceChildren();updatedEl.textContent=""}
+  function showMsg(t){app.replaceChildren(mk("p","msg",t));datesEl.replaceChildren();catsEl.replaceChildren();updatedEl.textContent=""}
+  function renderCats(){
+    catsEl.replaceChildren();
+    CATS.forEach(function(c,i){
+      var btn=mk("button",null,c.label);btn.type="button";
+      btn.setAttribute("aria-pressed",String(i===cat));
+      btn.addEventListener("click",function(){cat=i;render()});
+      catsEl.appendChild(btn);
+    });
+  }
   function renderDates(){
     datesEl.replaceChildren();
     briefs.forEach(function(b){
@@ -76,15 +92,18 @@ article a{color:var(--accent);font-size:.85rem;text-decoration:none;word-break:b
   function render(){
     if(!briefs.length){showMsg("まだニュースがありません。");return}
     var b=briefs.find(function(x){return x.date===selected})||briefs[0];
-    selected=b.date;renderDates();
+    selected=b.date;renderDates();renderCats();
     updatedEl.textContent=b.updatedAt?("更新: "+b.updatedAt):"";
     var frag=document.createDocumentFragment();
-    if(Array.isArray(b.highlights)&&b.highlights.length){
+    if(cat===0&&Array.isArray(b.highlights)&&b.highlights.length){
       var box=mk("div","point");box.appendChild(mk("h2",null,"今日のポイント"));
       var ol=mk("ol");b.highlights.forEach(function(h){ol.appendChild(mk("li",null,String(h)))});
       box.appendChild(ol);frag.appendChild(box);
     }
-    (Array.isArray(b.sections)?b.sections:[]).forEach(function(s){
+    var want=CATS[cat].match;
+    var secs=(Array.isArray(b.sections)?b.sections:[]).filter(function(s){return want===null||String(s.name||"").indexOf(want)!==-1});
+    if(!secs.length)frag.appendChild(mk("p","msg","この日の「"+CATS[cat].label+"」は、まだありません。"));
+    secs.forEach(function(s){
       var sec=mk("section");sec.appendChild(mk("h2","sec",String(s.name||"")));
       var items=Array.isArray(s.items)?s.items:[];
       if(!items.length)sec.appendChild(mk("p","empty","該当なし"));

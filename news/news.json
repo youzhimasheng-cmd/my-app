@@ -1,6 +1,184 @@
 {
   "briefings": [
     {
+      "date": "2026-12-14",
+      "updatedAt": "2026/12/14 08:53（ベトナム時間）",
+      "highlights": [
+        "経済：世銀12月報告は2026年成長率を9.2%以上と予測。一方で10年続いた貿易黒字が赤字に転じ、11月末時点の赤字は約78億ドル。",
+        "旬：2027年のテトは2月6日（土）。公務員は2/4〜2/10の7連休で、HCMCではテト商戦も前倒しで始まっている。",
+        "日系：経団連代表団に対しベトナム副首相が戦略分野への投資と技術移転の拡大を要請。2026年1〜10月の外資は約540億ドル（前年比約7割増）。"
+      ],
+      "sections": [
+        {
+          "name": "ベトナムの社会・経済",
+          "items": [
+            {
+              "title": "世界銀行12月報告：2026年成長率は9.2%以上の見通し、貿易収支は赤字転落",
+              "summary": "12/9公表。2026年1〜9月のGDPは前年比9%増で、AI関連輸出と国内投資が牽引。10年続いた貿易黒字が初めて赤字化し、9月までの赤字は177億ドル、11月末には約78億ドルまで縮小。輸出の約8割はFDI企業で、国内企業との成長格差も指摘された。",
+              "source": "Báo Đầu tư",
+              "url": "https://baodautu.vn/world-bank-kinh-te-viet-nam-tang-truong-manh-nho-xuat-khau-d757262.html"
+            },
+            {
+              "title": "12月の政府会議：1〜11月は赤字78億ドル、公共投資の遅れが課題",
+              "summary": "携帯電話・縫製・木製家具・履物など主要輸出品は11月も前年割れ。国家目標プログラム資金の執行率は29.2%にとどまり、1,074件の停滞案件が未解決。12月は成長とインフレ抑制、公共投資の完全執行を最優先とした。",
+              "source": "Vietnam+",
+              "url": "https://en.vietnamplus.vn/cabinet-meeting-pushes-december-sprint-with-double-digit-growth-in-sight-for-2027-post356428.vnp"
+            },
+            {
+              "title": "ガソリン価格、7回連続の値下がり後に小幅上昇（12/10）",
+              "summary": "12/10の15時から、E10 RON95-IIIは1リットル151ドン上がって18,733ドン。軽油は982ドン下がって23,805ドンとなった。価格安定基金の積立・支出は行われなかった。",
+              "source": "Thời báo Tài chính Việt Nam",
+              "url": "https://thoibaotaichinhvietnam.vn/tu-15-gio-ngay-10-12-gia-xang-tang-nhe-208322.html"
+            },
+            {
+              "title": "ムーディーズがベトナムの格付けをBa1へ引き上げ（11/27発表）",
+              "summary": "制度の質や政策運営の改善、高付加価値型への成長モデル転換を評価し、見通しは「安定的」。投資適格の一段下の水準に到達した。外貨建て上限もBaa3に上がった。直近48時間のニュースではないが、今月の経済ニュースの前提として記載。",
+              "source": "VietnamNet",
+              "url": "https://vietnamnet.vn/en/moody-s-upgrades-vietnam-s-rating-to-ba1-outlook-stable-2581557.html"
+            }
+          ]
+        },
+        {
+          "name": "旬のニュース",
+          "items": [
+            {
+              "title": "2027年のテトは2月6日（土）、公務員は2/4〜2/10の7連休",
+              "summary": "内務省の通知（2026/10/9付）に基づく日程。民間企業は2通りの休暇案から選べ、休暇案は30日前までに従業員へ通知する必要がある。法定のテト休暇は5日で、残り2日は週末との重なりによる振替。",
+              "source": "VTC News",
+              "url": "https://vtcnews.vn/lich-nghi-tet-nguyen-dan-dinh-mui-2027-ar1054475.html"
+            },
+            {
+              "title": "北部は12月中旬に強い寒気、雨を伴う冷え込み",
+              "summary": "12月初旬は北部で最高気温が31〜33℃に達する異例の暖かさだったが、12/10ごろから夜と朝は冷え込み、12/12〜13ごろは強い寒気で雨・雷雨と厳しい寒さの予報。山間部・中山間部では厳しい寒さになる可能性がある。",
+              "source": "Báo Lào Cai",
+              "url": "https://baolaocai.vn/mien-bac-mua-dong-ret-dam-co-noi-ret-hai-post888269.html"
+            },
+            {
+              "title": "12月12日が「全国Eコマースの日」に、Online Fridayは12/10〜16",
+              "summary": "2026年の政令248号で、毎年12/12を全国Eコマースの日と定めた。今年は初の実施で、ネット通販ウィークと合わせて開催中。",
+              "source": "Vietnam+",
+              "url": "https://en.vietnamplus.vn/vietnam-launches-national-e-commerce-day-and-online-friday-2026-post357032.vnp"
+            },
+            {
+              "title": "カマウ空港、12/24深夜に運航再開へ",
+              "summary": "1年以上の拡張・改修を終え、12/24の午前0時から運航を再開する。2027年の新年休暇に間に合わせた形（空港運営はACV）。",
+              "source": "Vietnam+",
+              "url": "https://en.vietnamplus.vn/ca-mau-airport-to-reopen-ahead-of-new-year-2027-post357057.vnp"
+            }
+          ]
+        },
+        {
+          "name": "日本企業情報",
+          "items": [
+            {
+              "title": "ベトナム副首相が経団連代表団に戦略投資・技術移転の拡大を要請（12月上旬）",
+              "summary": "副首相は半導体・AI・量子・スマート製造などの技術移転、次世代ODAの活用、LNG・洋上風力などエネルギー転換、高度人材、国際金融センター（VIFC）参加の5分野での協力を提案。2026年1〜10月の外国投資は約540億ドル（前年比約70%増）で、4月以降に行政手続きを約5割削減したと説明した。日本はベトナム第3位の投資国。",
+              "source": "The Star（Viet Nam News配信）",
+              "url": "https://www.thestar.com.my/business/business-news/2026/12/03/hanoi-targets-more-tokyo-investment-tech-transfer"
+            },
+            {
+              "title": "日本がベトナムのEV人材育成を支援（12/12）",
+              "summary": "車両製造能力の拡大と並び、新しい車両技術を整備・修理・運用できる技術者の育成が重要との認識。プロジェクトの一環で開発された電気自動車モデルも披露されたワークショップが開かれた。詳細は記事で確認を。",
+              "source": "Vietnam+",
+              "url": "https://en.vietnamplus.vn/japan-backs-ev-workforce-training-in-vietnam-post357066.vnp"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "date": "2026-12-13",
+      "updatedAt": "2026/12/13 08:51（ベトナム時間）",
+      "highlights": [
+        "経済：1〜11月の貿易収支は約78億ドルの赤字。中銀は12月〜来年初の資金繰り支援として追加20億ドルの為替スワップを実施。",
+        "旬：2027年のテトは2/4〜2/10の7連休に決定。ハノイ・ホーチミン市とも帰省ラッシュ対策が動き出した。",
+        "日本企業：JBIC調査（12/7発表）でインドが5年連続1位、ベトナムも上位。越日共同イニシアチブは第1期を総括。"
+      ],
+      "sections": [
+        {
+          "name": "ベトナムの社会・経済",
+          "items": [
+            {
+              "title": "1〜11月の貿易は約78億ドルの赤字、政府は12月の追い込みを指示",
+              "summary": "輸入増でFDI外の国内部門が大幅な赤字となり、携帯・縫製・木製家具・履物など主要輸出品は11月も減少。政府は12月に成長と物価抑制、2026年公共投資の全額執行を優先課題に掲げた（国家目標プログラム資金の執行率は29.2%、停滞案件は1,074件）。",
+              "source": "VietnamPlus",
+              "url": "https://en.vietnamplus.vn/cabinet-meeting-pushes-december-sprint-with-double-digit-growth-in-sight-for-2027-post356428.vnp"
+            },
+            {
+              "title": "中銀、銀行の資金繰り支援で追加20億ドルの為替スワップ",
+              "summary": "期間6か月のドル資金スワップを追加し、12月から2027年初めの銀行の資金調達を支える。中銀は物価安定を最優先に、為替と流動性を管理する姿勢を示した。",
+              "source": "VietnamPlus",
+              "url": "https://en.vietnamplus.vn/government-briefing-banking-system-liquidity-remains-secure-post356432.vnp"
+            },
+            {
+              "title": "2026年インフレは4.5〜4.7%の見通し、金利には上昇圧力",
+              "summary": "専門家は今年の物価上昇率を4.5〜4.7%、2027年も約4.5%と予想。信用の伸びが強く世界的な利下げが遅れていることが金利上昇圧力の背景で、2桁成長には物価・流動性・不動産回復の遅れがリスクとされる。",
+              "source": "The Star（Viet Nam News/ANN）",
+              "url": "https://www.thestar.com.my/business/business-news/2026/12/08/hanoi-growth-gains-pace-but-challenges-remain"
+            },
+            {
+              "title": "ADBがベトナムの成長見通しを上方修正（12月9日）",
+              "summary": "ADBの12月版アジア経済見通しで、ベトナムの成長見通しが引き上げられた。域内の多くの国で成長鈍化とインフレ上昇が見込まれる中、ベトナムは2027年に向けた高成長が際立つと報じられている。",
+              "source": "Tạp chí Kinh tế - Tài chính",
+              "url": "https://tapchikinhtetaichinh.vn/adb-nang-trien-vong-tang-truong-viet-nam-noi-bat-trong-khu-vuc-174971.html"
+            }
+          ]
+        },
+        {
+          "name": "旬のニュース",
+          "items": [
+            {
+              "title": "2027年のテト休暇は2/4〜2/10の7連休に決定",
+              "summary": "公務員・公共部門の旧正月休暇は、10連休案ではなく7日間の案が政府に承認された。",
+              "source": "VnExpress International",
+              "url": "https://e.vnexpress.net/vietnam-tet/tag-1034209-1.html"
+            },
+            {
+              "title": "ハノイ、テト2027に向けた交通迂回ルートを公表",
+              "summary": "建設局が、国道1・5・6・32号線や高速道路など市の出入口の渋滞緩和策として迂回ルートを発表。周辺自治体とも連携し、事前周知を進める。",
+              "source": "VietNamNet",
+              "url": "https://vietnamnet.vn/en/hanoi-announces-alternative-routes-to-ease-traffic-congestion-during-tet-2027-2581291.html"
+            },
+            {
+              "title": "ホーチミン市、テト期間は1日約9.9万人のバス利用を想定",
+              "summary": "市の長距離バスターミナルは20日間のピーク期間に1日平均98,554人を見込み、渋滞回避のバス専用の迂回ルートも検討されている。",
+              "source": "VietNamNet",
+              "url": "https://vietnamnet.vn/en/hcmc-prepares-for-nearly-100-000-bus-passengers-a-day-during-tet-2027-2580582.html"
+            },
+            {
+              "title": "ガソリン価格、7回連続の値下げの後に小幅値上げ（12月10日15時）",
+              "summary": "11月初めから続いた値下げが止まり、12月10日15時から国内価格が小幅に上昇。今回は価格安定基金の積立・取り崩しは行われなかった。",
+              "source": "Báo Mới（baomoi.com）",
+              "url": "https://baomoi.com/?p=26587"
+            }
+          ]
+        },
+        {
+          "name": "日本企業情報",
+          "items": [
+            {
+              "title": "JBIC調査：インドが5年連続1位、ベトナムも上位に（12/7発表）",
+              "summary": "第38回調査では、ベトナムの得票は化学・電機電子（半導体関連需要）で増加。ベトナムに生産拠点を持つ製造業は126社でインド（127社）に迫る一方、現地の日系企業の71.3%が「10年で競争が激化した」と回答。米国の関税引き上げが最大の経済安保リスクとされた。",
+              "source": "TechNode Global",
+              "url": "https://technode.global/2026/12/08/india-vietnam-us-top-japanese-firms-investment-picks-india-leads-for-5th-year-jbic/"
+            },
+            {
+              "title": "越日共同イニシアチブ、第1期を総括し次の段階へ（12/1）",
+              "summary": "財務省・日本大使館・経団連日越経済委員会がハノイで会合。日系企業の現地調達率が2025年に36.6%から38.1%へ上昇し、AI人材250人・技術専門家100人を共同育成した成果が報告された。",
+              "source": "Vietnam Investment Review",
+              "url": "https://vir.com.vn/vietnam-japan-initiative-reviews-progress-sets-course-for-next-phase-166456.html"
+            },
+            {
+              "title": "副首相が経団連代表団に戦略分野への投資拡大と技術移転を要請",
+              "summary": "12月の会談で、単なる資金誘致から戦略的投資の基盤づくりへ転換する方針を説明。2026年1〜10月の外国投資の誘致額は約540億ドルと紹介された。",
+              "source": "The Star",
+              "url": "https://www.thestar.com.my/business/business-news/2026/12/03/hanoi-targets-more-tokyo-investment-tech-transfer"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "date": "2026-12-12",
       "updatedAt": "2026/12/12 22:45（ベトナム時間）",
       "highlights": [

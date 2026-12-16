@@ -38,6 +38,8 @@ h1{margin:0;font-size:1.5rem;letter-spacing:.02em}
 .point h2{margin:0 0 6px;font-size:.95rem;color:var(--accent)}
 .point ol{margin:0;padding-left:1.2em}
 .point li{margin:3px 0}
+h2.day{font-size:1.05rem;margin:28px 0 4px;padding:8px 12px;border-radius:10px;background:var(--accent);color:var(--on-accent)}
+h2.day:first-child{margin-top:12px}
 h2.sec{font-size:1.1rem;margin:22px 0 10px;padding-left:10px;border-left:4px solid var(--accent)}
 article{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:0 0 10px}
 article h3{margin:0 0 4px;font-size:1rem;line-height:1.45}
@@ -86,15 +88,11 @@ article a{color:var(--accent);font-size:.85rem;text-decoration:none;word-break:b
       catsEl.appendChild(btn);
     });
   }
-  function render(){
-    renderCats();
-    if(!briefs.length){showMsg("まだニュースがありません。");return}
-    var b=briefs[0];
-    updatedEl.textContent=shortUpdated(b.updatedAt);
-    var frag=document.createDocumentFragment();
-    if(briefs.length>=1){frag.appendChild(mk("p","empty",label(b.date)+"の朝刊"))}
+  var DAYS=3;
+  function renderDay(b,idx,frag){
+    frag.appendChild(mk("h2","day",label(b.date)+"の朝刊"+(idx===0?"（最新）":"")));
     if(cat===0&&Array.isArray(b.highlights)&&b.highlights.length){
-      var box=mk("div","point");box.appendChild(mk("h2",null,"今日のポイント"));
+      var box=mk("div","point");box.appendChild(mk("h2",null,idx===0?"今日のポイント":"この日のポイント"));
       var ol=mk("ol");b.highlights.forEach(function(h){ol.appendChild(mk("li",null,String(h)))});
       box.appendChild(ol);frag.appendChild(box);
     }
@@ -116,6 +114,13 @@ article a{color:var(--accent);font-size:.85rem;text-decoration:none;word-break:b
       });
       frag.appendChild(sec);
     });
+  }
+  function render(){
+    renderCats();
+    if(!briefs.length){showMsg("まだニュースがありません。");return}
+    updatedEl.textContent=shortUpdated(briefs[0].updatedAt);
+    var frag=document.createDocumentFragment();
+    briefs.slice(0,DAYS).forEach(function(b,i){renderDay(b,i,frag)});
     app.replaceChildren(frag);
   }
   function load(){

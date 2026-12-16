@@ -34,10 +34,6 @@ h1{margin:0;font-size:1.5rem;letter-spacing:.02em}
 .cats button{flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:.88rem;font-weight:600;padding:7px 12px;border-radius:999px;cursor:pointer}
 .cats button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .wrap{max-width:640px;margin:0 auto;padding:6px 16px calc(env(safe-area-inset-bottom) + 40px)}
-.dates{display:flex;gap:8px;overflow-x:auto;padding:8px 16px 4px;margin:0 -16px;scrollbar-width:none}
-.dates::-webkit-scrollbar{display:none}
-.dates button{flex:none;border:1px solid var(--line);background:transparent;color:var(--sub);font:inherit;font-size:.85rem;padding:3px 12px;border-radius:999px;cursor:pointer}
-.dates button[aria-pressed="true"]{color:var(--accent);border-color:var(--accent);font-weight:700}
 .point{background:var(--accent-soft);border-radius:14px;padding:14px 16px;margin:12px 0 4px}
 .point h2{margin:0 0 6px;font-size:.95rem;color:var(--accent)}
 .point ol{margin:0;padding-left:1.2em}
@@ -68,20 +64,19 @@ article a{color:var(--accent);font-size:.85rem;text-decoration:none;word-break:b
   </div>
 </header>
 <div class="wrap">
-  <nav class="dates" id="dates" aria-label="日付"></nav>
   <main id="app"><p class="msg">読み込み中…</p></main>
 </div>
 <script>
 (function(){
-  var app=document.getElementById("app"),datesEl=document.getElementById("dates"),updatedEl=document.getElementById("updated"),catsEl=document.getElementById("cats"),reloadBtn=document.getElementById("reload");
+  var app=document.getElementById("app"),updatedEl=document.getElementById("updated"),catsEl=document.getElementById("cats"),reloadBtn=document.getElementById("reload");
   var CATS=[{label:"すべて",match:null},{label:"社会・経済",match:"社会・経済"},{label:"旬",match:"旬"},{label:"日本企業情報",match:"日本企業"}];
-  var cat=0,briefs=[],selected=null;
+  var cat=0,briefs=[];
   var DOW=["日","月","火","水","木","金","土"];
   function mk(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
   function label(d){var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(d||"");if(!m)return d||"";var dt=new Date(+m[1],+m[2]-1,+m[3]);return (+m[2])+"/"+(+m[3])+"（"+DOW[dt.getDay()]+"）"}
   function shortUpdated(s){var m=/(\d{4})\/(\d{2})\/(\d{2})\s+(\d{2}:\d{2})/.exec(s||"");return m?("更新: "+(+m[2])+"/"+(+m[3])+" "+m[4]):""}
   function safeUrl(u){return typeof u==="string"&&/^https:\/\//.test(u)?u:null}
-  function showMsg(t){app.replaceChildren(mk("p","msg",t));datesEl.replaceChildren();updatedEl.textContent=""}
+  function showMsg(t){app.replaceChildren(mk("p","msg",t));updatedEl.textContent=""}
   function renderCats(){
     catsEl.replaceChildren();
     CATS.forEach(function(c,i){
@@ -91,21 +86,10 @@ article a{color:var(--accent);font-size:.85rem;text-decoration:none;word-break:b
       catsEl.appendChild(btn);
     });
   }
-  function renderDates(){
-    datesEl.replaceChildren();
-    if(briefs.length<2)return;
-    briefs.forEach(function(b){
-      var btn=mk("button",null,label(b.date));btn.type="button";
-      btn.setAttribute("aria-pressed",String(b.date===selected));
-      btn.addEventListener("click",function(){selected=b.date;render()});
-      datesEl.appendChild(btn);
-    });
-  }
   function render(){
     renderCats();
     if(!briefs.length){showMsg("まだニュースがありません。");return}
-    var b=briefs.find(function(x){return x.date===selected})||briefs[0];
-    selected=b.date;renderDates();
+    var b=briefs[0];
     updatedEl.textContent=shortUpdated(b.updatedAt);
     var frag=document.createDocumentFragment();
     if(briefs.length>=1){frag.appendChild(mk("p","empty",label(b.date)+"の朝刊"))}

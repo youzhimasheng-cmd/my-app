@@ -34,17 +34,20 @@ h1{margin:0;font-size:1.5rem;letter-spacing:.02em}
 .cats button{flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:.88rem;font-weight:600;padding:7px 12px;border-radius:999px;cursor:pointer}
 .cats button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .wrap{max-width:640px;margin:0 auto;padding:6px 16px calc(env(safe-area-inset-bottom) + 40px)}
-.point{background:var(--accent-soft);border-radius:14px;padding:14px 16px;margin:12px 0 4px}
+.point{background:var(--accent-soft);border-radius:14px;padding:14px 16px;margin:12px 0 14px}
 .point h2{margin:0 0 6px;font-size:.95rem;color:var(--accent)}
 .point ol{margin:0;padding-left:1.2em}
 .point li{margin:3px 0}
-h2.day{font-size:1.05rem;margin:28px 0 4px;padding:8px 12px;border-radius:10px;background:var(--accent);color:var(--on-accent)}
-h2.day:first-child{margin-top:12px}
-h2.sec{font-size:1.1rem;margin:22px 0 10px;padding-left:10px;border-left:4px solid var(--accent)}
-article{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:0 0 10px}
-article h3{margin:0 0 4px;font-size:1rem;line-height:1.45}
-article p{margin:0 0 8px;font-size:.93rem}
-article a{color:var(--accent);font-size:.85rem;text-decoration:none;word-break:break-all}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+.tag{font-size:.74rem;font-weight:700;line-height:1;padding:5px 9px;border-radius:7px;color:#fff;background:#5d6862}
+.tag.t-eco{background:#2563c9}.tag.t-hot{background:#b45309}.tag.t-jp{background:#8a3fb8}
+article{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 16px 12px;margin:0 0 12px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+article h3{margin:0 0 6px;font-size:1.08rem;line-height:1.45}
+article p.sum{margin:0 0 10px;font-size:.93rem;color:var(--sub)}
+.foot{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:.8rem;color:var(--sub)}
+.foot a,.foot .src{color:var(--sub);font-size:.8rem;text-decoration:none;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.foot a{text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
+.foot time{flex:none;white-space:nowrap}
 .src{color:var(--sub);font-size:.85rem}
 .msg{color:var(--sub);text-align:center;padding:48px 8px}
 .empty{color:var(--sub);font-size:.9rem;padding:4px 2px}
@@ -89,38 +92,44 @@ article a{color:var(--accent);font-size:.85rem;text-decoration:none;word-break:b
     });
   }
   var DAYS=3;
-  function renderDay(b,idx,frag){
-    frag.appendChild(mk("h2","day",label(b.date)+"の朝刊"+(idx===0?"（最新）":"")));
-    if(cat===0&&Array.isArray(b.highlights)&&b.highlights.length){
-      var box=mk("div","point");box.appendChild(mk("h2",null,idx===0?"今日のポイント":"この日のポイント"));
-      var ol=mk("ol");b.highlights.forEach(function(h){ol.appendChild(mk("li",null,String(h)))});
-      box.appendChild(ol);frag.appendChild(box);
-    }
-    var want=CATS[cat].match;
-    var secs=(Array.isArray(b.sections)?b.sections:[]).filter(function(s){return want===null||String(s.name||"").indexOf(want)!==-1});
-    if(!secs.length)frag.appendChild(mk("p","msg","この日の「"+CATS[cat].label+"」は、まだありません。"));
-    secs.forEach(function(s){
-      var sec=mk("section");sec.appendChild(mk("h2","sec",String(s.name||"")));
-      var items=Array.isArray(s.items)?s.items:[];
-      if(!items.length)sec.appendChild(mk("p","empty","該当なし"));
-      items.forEach(function(it){
-        var a=mk("article");
-        a.appendChild(mk("h3",null,String(it.title||"")));
-        a.appendChild(mk("p",null,String(it.summary||"")));
-        var u=safeUrl(it.url);
-        if(u){var l=mk("a",null,"出典: "+String(it.source||u));l.href=u;l.target="_blank";l.rel="noopener noreferrer";a.appendChild(l)}
-        else if(it.source){a.appendChild(mk("span","src","出典: "+String(it.source)))}
-        sec.appendChild(a);
-      });
-      frag.appendChild(sec);
+  function tagClass(n){n=String(n||"");return n.indexOf("社会")!==-1||n.indexOf("経済")!==-1?"t-eco":n.indexOf("旬")!==-1?"t-hot":n.indexOf("日本")!==-1?"t-jp":""}
+  function tagLabel(n){n=String(n||"");return n.indexOf("社会")!==-1||n.indexOf("経済")!==-1?"社会・経済":n.indexOf("旬")!==-1?"旬":n.indexOf("日本")!==-1?"日系企業":n}
+  function shortDate(d){var m=/^\d{4}-(\d{2})-(\d{2})$/.exec(d||"");return m?(+m[1])+"/"+(+m[2]):""}
+  function dayItems(b){
+    var want=CATS[cat].match,lists=[];
+    (Array.isArray(b.sections)?b.sections:[]).forEach(function(s){
+      if(want!==null&&String(s.name||"").indexOf(want)===-1)return;
+      lists.push((Array.isArray(s.items)?s.items:[]).map(function(it){return {it:it,sec:s.name,date:b.date}}));
     });
+    var out=[],i=0,more=true;
+    while(more){more=false;lists.forEach(function(l){if(i<l.length){out.push(l[i]);more=true}});i++}
+    return out;
+  }
+  function card(x){
+    var it=x.it,a=mk("article");
+    var tg=mk("div","tags");tg.appendChild(mk("span","tag "+tagClass(x.sec),tagLabel(x.sec)));a.appendChild(tg);
+    a.appendChild(mk("h3",null,String(it.title||"")));
+    a.appendChild(mk("p","sum",String(it.summary||"")));
+    var f=mk("div","foot"),u=safeUrl(it.url),srcTxt=String(it.source||(u||""));
+    if(u){var l=mk("a",null,srcTxt);l.href=u;l.target="_blank";l.rel="noopener noreferrer";f.appendChild(l)}
+    else f.appendChild(mk("span","src",srcTxt));
+    f.appendChild(mk("time",null,shortDate(x.date)));
+    a.appendChild(f);
+    return a;
   }
   function render(){
     renderCats();
     if(!briefs.length){showMsg("まだニュースがありません。");return}
     updatedEl.textContent=shortUpdated(briefs[0].updatedAt);
-    var frag=document.createDocumentFragment();
-    briefs.slice(0,DAYS).forEach(function(b,i){renderDay(b,i,frag)});
+    var frag=document.createDocumentFragment(),b0=briefs[0];
+    if(cat===0&&Array.isArray(b0.highlights)&&b0.highlights.length){
+      var box=mk("div","point");box.appendChild(mk("h2",null,"今日のポイント"));
+      var ol=mk("ol");b0.highlights.forEach(function(h){ol.appendChild(mk("li",null,String(h)))});
+      box.appendChild(ol);frag.appendChild(box);
+    }
+    var n=0;
+    briefs.slice(0,DAYS).forEach(function(b){dayItems(b).forEach(function(x){frag.appendChild(card(x));n++})});
+    if(!n)frag.appendChild(mk("p","msg","「"+CATS[cat].label+"」のニュースは、まだありません。"));
     app.replaceChildren(frag);
   }
   function load(){
